@@ -50,6 +50,9 @@ class DocumentSession:
         # True, sobald Text mit eingebetteten Schriften geschrieben wurde: beim Speichern werden
         # die Schriften auf die verwendeten Zeichen reduziert (sonst ~0,5 MB je Schrift)
         self.fonts_added = False
+        # Verschlüsselung beim Speichern: None = unverändert, "none" = entfernen,
+        # sonst eine security.Encryption (AES-256). Gilt für alle weiteren Speichervorgänge.
+        self.encryption: object | None = None
         self._undo: list[_Snapshot] = []
         self._redo: list[_Snapshot] = []
 
@@ -176,12 +179,7 @@ class DocumentSession:
                     except Exception:  # Teilmengen sind nur eine Grössenoptimierung
                         garbage = 3
                     self.fonts_added = False
-                self.doc.save(
-                    tmp_name,
-                    garbage=garbage,
-                    deflate=True,
-                    encryption=pymupdf.PDF_ENCRYPT_KEEP,
-                )
+                self.doc.save(tmp_name, garbage=garbage, deflate=True, **self._encryption_kwargs())
             os.replace(tmp_name, target)
         except PermissionError as exc:
             raise SaveError(
@@ -199,7 +197,88 @@ class DocumentSession:
                 os.remove(tmp_name)
         self.path = target
         self.dirty = False
+        enc = self.encryption
+        if enc == "none":
+            self.password = None
+        elif enc is not None:
+            # zum erneuten Öffnen (Rückgängig) und Signieren das stärkste Passwort merken
+            self.password = enc.owner_pw or enc.user_pw
         return target
+
+    @property
+    def signed(self) -> bool:
+        """Enthält das Dokument digitale Signaturen? (Vollständiges Speichern macht sie
+        ungültig.)"""
+        with self.lock:
+            for page in self.doc:
+                for w in page.widgets(types=[pymupdf.PDF_WIDGET_TYPE_SIGNATURE]):
+                    parent = self.doc.xref_get_key(w.xref, "Parent")
+                    xref = w.xref
+                    if parent[0] == "xref":
+                        xref = int(parent[1].split()[0])
+                    if self.doc.xref_get_key(xref, "V")[0] not in ("null", ""):
+                        return True
+        return False
+
+    def adopt_signed_file(self, data: bytes, target: str | Path | None = None) -> Path:
+        """Fertig signierte Bytes unverändert speichern und neu laden. Rückgängig-Schritte
+        verfallen, weil sie die Signatur entfernen würden."""
+        target = Path(target).resolve() if target else self.path
+        if target is None:
+            raise SaveError("Bitte einen Speicherort wählen.")
+        tmp_name = ""
+        try:
+            fd, tmp_name = tempfile.mkstemp(prefix=".blatt-", suffix=".pdf", dir=str(target.parent))
+            with os.fdopen(fd, "wb") as fh:
+                fh.write(data)
+            os.replace(tmp_name, target)
+        except OSError as exc:
+            raise SaveError(
+                f"„{target.name}“ konnte nicht gespeichert werden.", detail=str(exc), path=target
+            ) from exc
+        finally:
+            if tmp_name and os.path.exists(tmp_name):
+                os.remove(tmp_name)
+        with self.lock:
+            self._replace_doc(data)
+            self._undo.clear()
+            self._redo.clear()
+            self.path = target
+            self.dirty = False
+            self.encryption = None
+        return target
+
+    def _encryption_kwargs(self) -> dict:
+        enc = self.encryption
+        if enc is None:
+            return {"encryption": pymupdf.PDF_ENCRYPT_KEEP}
+        if enc == "none":
+            return {"encryption": pymupdf.PDF_ENCRYPT_NONE}
+        return enc.save_kwargs()
+
+    def set_encryption(self, enc) -> None:
+        """Passwortschutz für das nächste Speichern festlegen (markiert das Dokument geändert)."""
+        with self.lock:
+            self.encryption = enc
+            self.dirty = True
+            self.revision += 1
+
+    @property
+    def is_encrypted(self) -> bool:
+        if self.encryption == "none":
+            return False
+        return self.encryption is not None or bool(self.doc.is_encrypted or self.password)
+
+    def file_bytes(self) -> bytes:
+        """Inhalt der gespeicherten Datei (z. B. zum Signieren oder Prüfen von Signaturen)."""
+        if self.path is None:
+            raise SaveError("Das Dokument wurde noch nicht gespeichert.")
+        try:
+            return self.path.read_bytes()
+        except OSError as exc:
+            raise SaveError(
+                f"„{self.path.name}“ konnte nicht gelesen werden.", detail=str(exc), path=self.path
+            ) from exc
 
     def close(self) -> None:
         with self.lock:

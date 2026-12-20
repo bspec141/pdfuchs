@@ -17,6 +17,21 @@ jobs:
           cache: pip
       - name: Abhängigkeiten installieren
         run: python -m pip install -e ".[dev]"
+      - name: Tesseract-Sprachdaten (Cache)
+        uses: actions/cache@v4
+        with:
+          path: .tessdata
+          key: tessdata-fast-deu-eng-v1
+      - name: Tesseract-Sprachdaten laden
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force .tessdata | Out-Null
+          foreach ($lang in "deu", "eng") {
+            if (-not (Test-Path ".tessdata\$lang.traineddata")) {
+              Invoke-WebRequest "https://github.com/tesseract-ocr/tessdata_fast/raw/main/$lang.traineddata" `
+                -OutFile ".tessdata\$lang.traineddata"
+            }
+          }
       - name: Ruff
         run: |
           ruff check .

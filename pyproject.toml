@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "blatt"
-version = "0.4.0"
+version = "0.5.0"
 description = "Freier, quelloffener PDF-Editor für Windows"
 readme = "README.md"
 license = "AGPL-3.0-only"
@@ -13,7 +13,6 @@ dependencies = [
     "PySide6-Essentials==6.12.1",
     "PyMuPDF==2.3",
     "pyHanko==0.38.2",
-    "pytesseract==0.3.13",
 ]
 
 [project.optional-dependencies]
@@ -46,3 +45,7 @@ ignore = ["RUF001", "RUF002", "RUF003", "RUF005"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 qt_api = "pyside6"
+filterwarnings = [
+    # pyHanko importiert DSA-Typen; Blatt signiert nur mit RSA/ECDSA
+    "ignore:DSA is deprecated:cryptography.utils.CryptographyDeprecationWarning",
+]

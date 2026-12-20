@@ -561,7 +561,7 @@ class AnnotationPanel(QWidget):
                 self.field_panel.show_field(f)
                 self.field_panel.show()
             return
-        if tool in ("image", "link"):
+        if tool in ("image", "link", "redact", "sign"):
             return
         if tool == "stamp":
             self._fill_stamps()
@@ -737,6 +737,12 @@ def _hint(tool: str) -> str:
         "field_radio": "Klicken; Optionsfelder derselben Gruppe schliessen sich gegenseitig aus.",
         "field_combobox": "Rahmen ziehen oder klicken, dann Einträge eingeben.",
         "field_signature": "Rahmen für die Unterschrift ziehen.",
+        "redact": "Rahmen um alles ziehen, was verschwinden soll. Markierte Bereiche werden "
+        "erst mit „Sicherheit › Schwärzungen anwenden“ endgültig entfernt – Text, Bildteile "
+        "und Grafik darunter, nicht nur überdeckt.",
+        "sign": "Rahmen ziehen, wo die sichtbare Signatur erscheinen soll; danach Zertifikat "
+        "(.pfx/.p12) wählen. Vorhandene Signaturfelder einfach mit dem Auswahl-Werkzeug "
+        "anklicken.",
     }.get(tool, "")
 
 

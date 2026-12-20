@@ -121,6 +121,14 @@ class Settings:
     def author(self, value: str) -> None:
         self._set("comments/author", value)
 
+    @property
+    def last_pfx(self) -> str:
+        return str(self._s.value("security/last_pfx", "") or "")
+
+    @last_pfx.setter
+    def last_pfx(self, value: str) -> None:
+        self._set("security/last_pfx", value)
+
     def get_json(self, key: str) -> dict:
         try:
             return json.loads(str(self._s.value(key, "{}") or "{}"))

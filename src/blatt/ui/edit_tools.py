@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
 from blatt.core import annotations as an
 from blatt.core import content as ct
 from blatt.core import forms
+from blatt.core import security as sec
 from blatt.core import text_edit as te
 from blatt.core.errors import BlattError
 
@@ -34,7 +35,7 @@ FIELD_TOOLS = {
     "field_combobox": "combobox",
     "field_signature": "signature",
 }
-EDIT_TOOLS = {"edittext", "image", "link", *FIELD_TOOLS}
+EDIT_TOOLS = {"edittext", "image", "link", "redact", "sign", *FIELD_TOOLS}
 DEFAULT_FIELD_SIZE = {
     "text": (160, 22),
     "checkbox": (14, 14),
@@ -349,6 +350,32 @@ class EditToolsMixin:
             self._insert_link(page, frame)
         elif tool in FIELD_TOOLS:
             self._insert_field(page, FIELD_TOOLS[tool], start, frame)
+        elif tool == "redact":
+            if frame is None or frame.width < 2 or frame.height < 2:
+                self._error(
+                    BlattError(
+                        "Bitte einen Rahmen um den Bereich ziehen, der geschwärzt werden soll."
+                    )
+                )
+                return
+
+            def mark(d):
+                pg = d[page]
+                return sec.mark_redaction(pg, frame * pg.derotation_matrix)
+
+            self._apply("Schwärzung vormerken", mark)
+        elif tool == "sign":
+            if frame is None or frame.width < 20 or frame.height < 10:
+                self._error(
+                    BlattError(
+                        "Bitte einen Rahmen ziehen, wo die sichtbare Signatur "
+                        "erscheinen soll (mindestens 20 × 10 Punkte)."
+                    )
+                )
+                return
+            with self.session.lock:
+                rect = frame * self.session.doc[page].derotation_matrix
+            self.signRectDrawn.emit(page, rect)
 
     def _hover_move(self, pos: QPointF) -> None:
         """Mauszeiger/Hervorhebung beim Überfahren (ohne gedrückte Taste)."""

@@ -77,7 +77,8 @@ def _info(page: pymupdf.Page, w: pymupdf.Widget) -> FieldInfo:
     flags = w.field_flags or 0
     signed = False
     if kind == "signature":
-        signed = page.parent.xref_get_key(w.xref, "V")[0] not in ("null", "")
+        doc = page.parent
+        signed = doc.xref_get_key(_field_xref(doc, w.xref), "V")[0] not in ("null", "")
     return FieldInfo(
         page=page.number,
         xref=w.xref,

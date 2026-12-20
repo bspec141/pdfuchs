@@ -105,7 +105,32 @@ def edit_pdf() -> bytes:
     return data
 
 
+def scan_pdf() -> bytes:
+    """Zwei 'gescannte' Seiten: nur Bilder, kein Text. Seite 2 ist um 90° gedreht."""
+    src = pymupdf.open()
+    sp = src.new_page(width=595, height=842)
+    sp.insert_text((72, 120), "Rechnung Nummer 4711", fontsize=22)
+    sp.insert_text((72, 170), "Grüsse aus Zürich", fontsize=22)
+    sp.insert_text((72, 220), "Betrag 250 Franken", fontsize=22)
+    pix = sp.get_pixmap(dpi=150, colorspace=pymupdf.csGRAY)
+    doc = pymupdf.open()
+    p1 = doc.new_page(width=595, height=842)
+    p1.insert_image(p1.rect, pixmap=pix)
+    p2 = doc.new_page(width=595, height=842)
+    p2.set_rotation(90)
+    # Bild so einfügen, dass es auf der gedrehten Seite aufrecht erscheint
+    vis = pymupdf.Rect(0, 0, 842, 595)
+    sp2 = src.new_page(width=842, height=595)
+    sp2.insert_text((72, 120), "Querformat Vertrag Seite", fontsize=22)
+    pix2 = sp2.get_pixmap(dpi=150, colorspace=pymupdf.csGRAY)
+    p2.insert_image(vis * p2.derotation_matrix, pixmap=pix2, rotate=90)
+    data = doc.tobytes(garbage=3, deflate=True)
+    doc.close()
+    return data
+
+
 def main() -> None:
+    (HERE / "scan.pdf").write_bytes(scan_pdf())
     (HERE / "edit.pdf").write_bytes(edit_pdf())
     (HERE / "other.pdf").write_bytes(other_pdf())
     (HERE / "large.pdf").write_bytes(large_pdf())

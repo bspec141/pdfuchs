@@ -58,6 +58,7 @@ from blatt.ui.document_dialogs import FlattenDialog, HeaderFooterDialog, Waterma
 from blatt.ui.document_tab import DocumentTab
 from blatt.ui.icons import icon, render_svg
 from blatt.ui.page_view import ZOOM_STEPS
+from blatt.ui.security_actions import SecurityActionsMixin
 from blatt.ui.settings import Settings
 from blatt.ui.theme import Theme, apply_theme, get_theme
 from blatt.ui.tools import TOOLS, context_from_dict, context_to_dict
@@ -134,7 +135,7 @@ class StartPage(QWidget):
         self.logo.setPixmap(render_svg("logo", 96, theme.text, theme.accent))
 
 
-class MainWindow(QMainWindow):
+class MainWindow(SecurityActionsMixin, QMainWindow):
     def __init__(self, settings: Settings | None = None) -> None:
         super().__init__()
         self.settings = settings or Settings()
@@ -387,6 +388,24 @@ class MainWindow(QMainWindow):
             "Dokument", "&Wasserzeichen …", self.add_watermark, None, "watermark"
         )
         self.act_flatten = A("Dokument", "Formular &reduzieren (einbrennen) …", self.flatten_form)
+        # Sicherheit
+        self.act_redact_search = A("Sicherheit", "Text suchen und &schwärzen …", self.redact_search)
+        self.act_apply_redactions = A(
+            "Sicherheit", "Schwärzungen &anwenden …", self.apply_redactions
+        )
+        self.act_scrub = A(
+            "Sicherheit", "&Metadaten entfernen …", self.scrub_metadata, None, "scrub"
+        )
+        self.act_password = A(
+            "Sicherheit", "&Passwortschutz …", self.password_protect, None, "lock"
+        )
+        self.act_sign = A("Sicherheit", "Digital s&ignieren …", lambda: self.sign_document())
+        self.act_verify = A(
+            "Sicherheit", "Signaturen &prüfen …", self.verify_signatures, None, "verify"
+        )
+        self.act_ocr = A(
+            "Sicherheit", "Texterkennung (&OCR) …", self.run_ocr, "Ctrl+Shift+O", "ocr"
+        )
         # Kommentar-Werkzeuge
         self.tool_actions: dict[str, QAction] = {}
         shortcuts = {
@@ -407,7 +426,13 @@ class MainWindow(QMainWindow):
         }
         group = QActionGroup(self)
         group.setExclusive(True)
-        tool_groups = {"edittext": "Bearbeiten", "image": "Bearbeiten", "link": "Bearbeiten"}
+        tool_groups = {
+            "edittext": "Bearbeiten",
+            "image": "Bearbeiten",
+            "link": "Bearbeiten",
+            "redact": "Sicherheit",
+            "sign": "Sicherheit",
+        }
         for key, label in TOOLS.items():
             act = A(
                 tool_groups.get(key, "Formular" if key.startswith("field_") else "Kommentare"),
@@ -514,6 +539,18 @@ class MainWindow(QMainWindow):
         m.addAction(self.act_flatten)
         self.document_menu = m
 
+        m = bar.addMenu("&Sicherheit")
+        m.addAction(self.tool_actions["redact"])
+        m.addActions([self.act_redact_search, self.act_apply_redactions])
+        m.addSeparator()
+        m.addActions([self.act_scrub, self.act_password])
+        m.addSeparator()
+        m.addAction(self.act_sign)
+        m.addAction(self.act_verify)
+        m.addSeparator()
+        m.addAction(self.act_ocr)
+        self.security_menu = m
+
         m = bar.addMenu("&Werkzeuge")
         m.addActions([self.act_merge, self.act_split])
 
@@ -585,6 +622,7 @@ class MainWindow(QMainWindow):
                 ],
             )
         )
+        tb.addAction(self.tool_actions["redact"])
         tb.addSeparator()
         tb.addAction(self.act_find)
 
@@ -688,6 +726,13 @@ class MainWindow(QMainWindow):
             self.act_extract,
             self.act_crop,
             self.act_split,
+            self.act_redact_search,
+            self.act_apply_redactions,
+            self.act_scrub,
+            self.act_password,
+            self.act_sign,
+            self.act_verify,
+            self.act_ocr,
         ):
             act.setEnabled(has)
         self.act_save.setEnabled(has and (tab.session.dirty or tab.session.path is None))
@@ -793,6 +838,7 @@ class MainWindow(QMainWindow):
         tab.tools.textSelectionChanged.connect(lambda _t: self._update_actions())
         tab.tools.selectionChanged.connect(lambda _i: self._update_actions())
         tab.tools.toolChanged.connect(self._tool_changed_in_tab)
+        self._connect_security_signals(tab)
         tab.stateChanged.connect(lambda t=tab: self._tab_state_changed(t))
         tab.currentPageChanged.connect(
             lambda p, t=tab: t is self.current_tab() and self._on_page_changed(p)
@@ -825,6 +871,8 @@ class MainWindow(QMainWindow):
             self.statusBar().showMessage(
                 f"„{session.display_name}“ war beschädigt und wurde beim Öffnen repariert.", 8000
             )
+        else:
+            self._announce_signatures(tab)
         tab.view.setFocus()
         return tab
 
@@ -859,6 +907,7 @@ class MainWindow(QMainWindow):
             return False
         if not self._confirm_discard(tab):
             return False
+        self.stop_ocr_for(tab)
         self.tabs.removeTab(self.tabs.indexOf(tab))
         tab.shutdown()
         tab.deleteLater()
@@ -877,6 +926,7 @@ class MainWindow(QMainWindow):
                 event.ignore()
                 return
         for tab in self.document_tabs():
+            self.stop_ocr_for(tab)
             tab.shutdown()
         self.updater.shutdown()
         self.save_tool_context()
@@ -892,6 +942,9 @@ class MainWindow(QMainWindow):
         tab.tools.finish_editing()
         if tab.session.path is None:
             return self.save_as()
+        self._signed_copy_requested = False
+        if not self.confirm_save_signed(tab):
+            return self.save_as() if self._signed_copy_requested else False
         return self._save_to(tab, None)
 
     def save_as(self) -> bool:

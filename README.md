@@ -43,8 +43,15 @@ Blatt wird in Phasen gebaut. Die Liste zeigt, was bereits funktioniert (✅) und
   *Grenzen beim Bearbeiten:* nachfolgender Inhalt verschiebt sich nicht, gemischte
   Formatierung in einem Absatz wird vereinheitlicht, fehlt die Originalschrift, nimmt Blatt eine
   ähnliche Windows-Schrift (wird angezeigt)
-- ⏳ **Phase 4 – Sicherheit & OCR:** echtes Schwärzen, Metadaten entfernen, AES-256-Passwortschutz,
-  digitale Signaturen, OCR (Deutsch + Englisch)
+- ✅ **Phase 4 – Sicherheit & OCR:** echtes Schwärzen (Rahmen ziehen oder Begriffe/E-Mail/
+  Telefon/IBAN/Datum suchen – Text, Bildpixel und Grafik werden aus der Datei entfernt),
+  Metadaten und versteckte Inhalte entfernen, Passwortschutz mit AES-256 und Berechtigungen,
+  digitale Signatur mit .pfx/.p12 (sichtbar, in vorhandenen oder neuen Feldern, mehrere
+  Signaturen nacheinander) und Signaturprüfung, Texterkennung (deu+eng) im Hintergrund als
+  unsichtbare, durchsuchbare Textebene.
+  *Hinweise:* Änderungen an einem signierten Dokument machen beim Speichern die Signatur
+  ungültig (Blatt warnt und bietet „Als Kopie speichern“ an); die Signaturprüfung läuft offline
+  ohne Sperrlisten-Abfrage
 - ⏳ **Phase 5 – Konvertieren & Werkzeuge:** PDF ↔ Bilder, PDF → Text, Komprimieren, Vergleichen,
   Stapelverarbeitung
 - ⏳ **Phase 6 – Release 1.0**
@@ -91,8 +98,10 @@ Die Test-PDFs in `tests/fixtures` werden mit `python tests/fixtures/make_fixture
 
 ## Installer bauen
 
-Zusätzlich nötig: [Inno Setup 6](https://jrsoftware.org/isinfo.php) und optional Tesseract
-(wird nach `packaging/tesseract` kopiert und dann mitgebündelt).
+Zusätzlich nötig: [Inno Setup 6](https://jrsoftware.org/isinfo.php). Die Texterkennung nutzt die
+in PyMuPDF eingebaute Tesseract-Engine; die Sprachdaten `deu.traineddata` und `eng.traineddata`
+(aus [tessdata_fast](https://github.com/tesseract-ocr/tessdata_fast)) gehören nach
+`packaging/tesseract/tessdata` (für den Installer) bzw. `.tessdata` (für Entwicklung und Tests).
 
 ```powershell
 .\.venv\Scripts\pyinstaller packaging/blatt.spec --noconfirm

@@ -42,6 +42,8 @@ TOOLS = {
     "field_radio": "Optionsfeld",
     "field_combobox": "Auswahlliste",
     "field_signature": "Signaturfeld",
+    "redact": "Schwärzen",
+    "sign": "Digital signieren",
 }
 MARKUP_KIND = {"highlight": "Highlight", "underline": "Underline", "strikeout": "StrikeOut"}
 DRAG_TOOLS = {"textbox", "rect", "circle", "line", "arrow", "distance"}
@@ -178,6 +180,7 @@ class ToolController(EditToolsMixin, QObject):
     textEditChanged = Signal(object)  # TextEditState | None
     lastEditResult = Signal(object)  # te.EditResult
     signatureFieldClicked = Signal(object)  # forms.FieldInfo
+    signRectDrawn = Signal(int, object)  # Seite, unrotiertes pymupdf.Rect
 
     def __init__(self, tab, context: ToolContext) -> None:
         super().__init__(tab)

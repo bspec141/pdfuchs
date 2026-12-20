@@ -29,20 +29,17 @@ jobs:
       - name: Python-Abhängigkeiten
         run: python -m pip install -e ".[dev]"
 
-      - name: Tesseract installieren und bereitstellen
+      # Die Tesseract-Engine ist in PyMuPDF (MuPDF) eingebaut; gebündelt werden die Sprachdaten.
+      - name: Tesseract-Sprachdaten bereitstellen
         shell: pwsh
         run: |
-          choco install tesseract -y --no-progress
-          $src = "C:\Program Files\Tesseract-OCR"
-          if (-not (Test-Path "$src\tesseract.exe")) { throw "Tesseract nicht gefunden" }
-          New-Item -ItemType Directory -Force packaging\tesseract | Out-Null
-          Copy-Item "$src\*" packaging\tesseract -Recurse -Force
-          Remove-Item packaging\tesseract\tessdata\*.traineddata -Force
-          foreach ($lang in "deu", "eng", "osd") {
+          New-Item -ItemType Directory -Force packaging\tesseract\tessdata | Out-Null
+          foreach ($lang in "deu", "eng") {
             Invoke-WebRequest "https://github.com/tesseract-ocr/tessdata_fast/raw/main/$lang.traineddata" `
               -OutFile "packaging\tesseract\tessdata\$lang.traineddata"
           }
-          & packaging\tesseract\tesseract.exe --list-langs
+          $env:BLATT_TESSDATA = "packaging\tesseract\tessdata"
+          python -c "import pymupdf; from blatt.core import ocr; d = pymupdf.open('tests/fixtures/scan.pdf'); assert ocr.ocr_document(d) > 5; print('OCR ok')"
 
       - name: PyInstaller
         run: pyinstaller packaging/blatt.spec --noconfirm
