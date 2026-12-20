@@ -11,15 +11,17 @@ from pathlib import Path
 
 import pymupdf
 from PySide6.QtCore import QObject, QPointF, QRectF, Qt, Signal
-from PySide6.QtGui import QColor, QFont, QKeyEvent, QMouseEvent, QPainter, QPainterPath, QPen
+from PySide6.QtGui import QColor, QKeyEvent, QMouseEvent, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QApplication, QInputDialog, QPlainTextEdit
 
 from blatt.core import annotations as an
 from blatt.core.errors import BlattError
+from blatt.ui.edit_tools import EDIT_TOOLS, FIELD_TOOLS, EditToolsMixin
 
 TOOLS = {
     "select": "Auswählen",
     "hand": "Hand",
+    "edittext": "Text bearbeiten",
     "highlight": "Hervorheben",
     "underline": "Unterstreichen",
     "strikeout": "Durchstreichen",
@@ -33,6 +35,13 @@ TOOLS = {
     "stamp": "Stempel",
     "distance": "Abstand messen",
     "area": "Fläche messen",
+    "image": "Bild einfügen",
+    "link": "Link einfügen",
+    "field_text": "Textfeld (Formular)",
+    "field_checkbox": "Kontrollkästchen",
+    "field_radio": "Optionsfeld",
+    "field_combobox": "Auswahlliste",
+    "field_signature": "Signaturfeld",
 }
 MARKUP_KIND = {"highlight": "Highlight", "underline": "Underline", "strikeout": "StrikeOut"}
 DRAG_TOOLS = {"textbox", "rect", "circle", "line", "arrow", "distance"}
@@ -75,6 +84,17 @@ BUILTIN_STAMPS = [
 
 
 @dataclass
+class TextStyle:
+    """Voreinstellung für neu eingefügten Text."""
+
+    family: str = "arial"
+    size: float = 12.0
+    color: tuple[float, float, float] = (0.0, 0.0, 0.0)
+    bold: bool = False
+    italic: bool = False
+
+
+@dataclass
 class ToolContext:
     """Von allen Tabs geteilt: Stile, Stempel, Massstab, Autor."""
 
@@ -84,6 +104,7 @@ class ToolContext:
     stamp_with_date: bool = True
     scale: an.MeasureScale = field(default_factory=an.MeasureScale)
     author: str = ""
+    text: TextStyle = field(default_factory=TextStyle)
 
     @property
     def stamp(self) -> StampChoice:
@@ -111,13 +132,12 @@ class InlineEditor(QPlainTextEdit):
     def __init__(self, parent, font_px: float) -> None:
         super().__init__(parent)
         self.setObjectName("inlineEditor")
-        f = QFont(self.font())
-        f.setPixelSize(max(8, round(font_px)))
-        self.setFont(f)
         self.setFrameShape(QPlainTextEdit.Shape.NoFrame)
+        # Schriftgrösse im Stylesheet: das App-Stylesheet würde setFont überschreiben
         self.setStyleSheet(
             "QPlainTextEdit#inlineEditor { background: rgba(255,255,255,235);"
-            " color: #111; border: 2px dashed #E0823D; padding: 2px; }"
+            " color: #111; border: 2px dashed #E0823D; padding: 2px;"
+            f" font-size: {max(8, round(font_px))}px; }}"
         )
         self._done = False
 
@@ -149,11 +169,15 @@ class InlineEditor(QPlainTextEdit):
         self.deleteLater()
 
 
-class ToolController(QObject):
+class ToolController(EditToolsMixin, QObject):
     selectionChanged = Signal(object)  # an.AnnotInfo | None
     textSelectionChanged = Signal(str)
     toolChanged = Signal(str)
     annotationChanged = Signal()
+    fieldSelected = Signal(object)  # forms.FieldInfo | None
+    textEditChanged = Signal(object)  # TextEditState | None
+    lastEditResult = Signal(object)  # te.EditResult
+    signatureFieldClicked = Signal(object)  # forms.FieldInfo
 
     def __init__(self, tab, context: ToolContext) -> None:
         super().__init__(tab)
@@ -171,6 +195,8 @@ class ToolController(QObject):
         self.text_page = -1
         self._text_visual: list[tuple[float, float, float, float]] = []
         self.editor: InlineEditor | None = None
+        self._init_edit_tools()
+        self.view.viewport().setMouseTracking(True)
 
     # ---- Zustand --------------------------------------------------------------
 
@@ -186,7 +212,11 @@ class ToolController(QObject):
     def set_tool(self, tool: str) -> None:
         if tool not in TOOLS:
             raise ValueError(tool)
+        self.finish_editing()
         self._reset_drag()
+        self._hover_block = None
+        if tool not in FIELD_TOOLS:
+            self.clear_field_selection()
         if tool != "select":
             self.clear_selection()
         if tool not in ("select", *MARKUP_KIND):
@@ -200,7 +230,7 @@ class ToolController(QObject):
     def cursor(self) -> Qt.CursorShape:
         if self.tool == "select":
             return Qt.CursorShape.ArrowCursor
-        if self.tool in MARKUP_KIND:
+        if self.tool in MARKUP_KIND or self.tool == "edittext":
             return Qt.CursorShape.IBeamCursor
         return Qt.CursorShape.CrossCursor
 
@@ -300,6 +330,9 @@ class ToolController(QObject):
 
     def press(self, event: QMouseEvent) -> None:
         pos = event.position()
+        if self.text_box is not None:
+            self.text_box.finish()  # Klick neben den Editor übernimmt den Text
+            return
         if self.tool == "area" and self._points:
             self._points.append(self.view.hit_clamped(self._page, pos))
             self.view.viewport().update()
@@ -314,6 +347,9 @@ class ToolController(QObject):
         self._page, self._start, self._cur = page, (x, y), (x, y)
         self._pressed = True
         tool = self.tool
+        if tool in EDIT_TOOLS:
+            self._edit_press(page, (x, y))
+            return
         if tool == "select":
             xref = self._with_page(page, lambda pg: an.annotation_at(pg, self._unrot(pg, (x, y))))
             if xref is not None:
@@ -325,6 +361,9 @@ class ToolController(QObject):
                 return
             self.clear_selection()
             self.clear_text_selection()
+            if self._select_press_extra(page, (x, y)):
+                self._pressed = False
+                return
         elif tool == "note":
             self._pressed = False
             self._create_note(page, (x, y))
@@ -344,6 +383,7 @@ class ToolController(QObject):
             self.view.viewport().update()
             return
         if not self._pressed or self._page < 0:
+            self._hover_move(pos)
             return
         self._cur = self.view.hit_clamped(self._page, pos)
         if self.tool == "ink":
@@ -365,6 +405,10 @@ class ToolController(QObject):
             if tool == "select":
                 if self._moving and moved and self.selected is not None:
                     self._move_selected(start, cur)
+                self._select_release_extra(moved)
+                return
+            if tool in EDIT_TOOLS:
+                self._edit_release(page, start, cur, moved)
                 return
             if tool in MARKUP_KIND:
                 self._create_markup(page, start, cur, moved)
@@ -405,9 +449,10 @@ class ToolController(QObject):
             if self._points:
                 self._reset_drag()
                 self.view.viewport().update()
-            elif self.selected is not None or self.text_words:
+            elif self.selected is not None or self.text_words or self.selected_field:
                 self.clear_selection()
                 self.clear_text_selection()
+                self.clear_field_selection()
             elif self.tool != "select":
                 self.set_tool("select")
             return True
@@ -417,6 +462,9 @@ class ToolController(QObject):
             return True
         if k == Qt.Key.Key_Delete and self.selected is not None:
             self.delete_selected()
+            return True
+        if k == Qt.Key.Key_Delete and self.selected_field is not None:
+            self.delete_selected_field()
             return True
         return False
 
@@ -639,6 +687,7 @@ class ToolController(QObject):
     # ---- Zeichnen -------------------------------------------------------------
 
     def paint_overlay(self, p: QPainter) -> None:
+        self.paint_edit_overlay(p)
         v = self.view
         accent = QColor(v.theme.accent)
         if self._text_visual and 0 <= self.text_page < v.page_count:

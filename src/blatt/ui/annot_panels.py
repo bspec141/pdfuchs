@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QInputDialog,
     QLabel,
+    QLineEdit,
     QListWidget,
     QListWidgetItem,
     QMenu,
@@ -150,6 +151,250 @@ class StyleEditor(QWidget):
         self.form.setRowVisible(4, show_font)
 
 
+LIMITS_TEXT = (
+    "So funktioniert es: Blatt entfernt den alten Absatz und setzt ihn mit dem neuen Text an "
+    "derselben Stelle neu.\n"
+    "• Wird der Text länger, verschiebt sich nachfolgender Inhalt nicht.\n"
+    "• Gemischte Formatierung im Absatz (z. B. ein fettes Wort) wird vereinheitlicht.\n"
+    "• Eingebettete PDF-Schriften lassen sich meist nicht wiederverwenden; Blatt nimmt die "
+    "gleiche oder eine ähnliche Windows-Schrift.\n"
+    "• Gescannte Seiten enthalten keinen Text (zuerst OCR ausführen)."
+)
+
+
+class TextToolPanel(QWidget):
+    """Schrift, Grösse, Farbe für 'Text bearbeiten'. Wirkt auf den offenen Editor oder als
+    Voreinstellung für neuen Text."""
+
+    changed = Signal()
+
+    def __init__(self, controller: ToolController, context: ToolContext, parent=None) -> None:
+        super().__init__(parent)
+        self.ctl = controller
+        self.ctx = context
+        from blatt.core.text_edit import available_new_text_families
+
+        self.family = QComboBox()
+        for key, label in available_new_text_families():
+            self.family.addItem(label, key)
+        self.bold = QToolButton(text="F", checkable=True, toolTip="Fett")
+        self.italic = QToolButton(text="K", checkable=True, toolTip="Kursiv")
+        f = self.bold.font()
+        f.setBold(True)
+        self.bold.setFont(f)
+        f = self.italic.font()
+        f.setItalic(True)
+        self.italic.setFont(f)
+        self.size = QDoubleSpinBox(minimum=4, maximum=200, decimals=1, suffix=" pt")
+        self.size.setButtonSymbols(QDoubleSpinBox.ButtonSymbols.NoButtons)
+        self.colors = QHBoxLayout()
+        self.colors.setSpacing(4)
+        for hexcol in ["#000000", "#444444", "#1E3A8A", "#1E88E5", "#C62828", "#2E7D32"]:
+            b = QToolButton()
+            b.setFixedSize(20, 20)
+            b.setStyleSheet(
+                f"QToolButton {{ background: {hexcol}; border-radius: 10px;"
+                " border: 2px solid rgba(128,128,128,90); }"
+            )
+            b.clicked.connect(lambda _c=False, h=hexcol: self._set_color(_to_rgb(QColor(h))))
+            self.colors.addWidget(b)
+        more = QToolButton(text="…", toolTip="Eigene Farbe")
+        more.setFixedSize(20, 20)
+        more.clicked.connect(self._custom_color)
+        self.colors.addWidget(more)
+        self.colors.addStretch(1)
+        self.current = QLabel()
+        self.current.setFixedSize(20, 20)
+        style_row = QHBoxLayout()
+        style_row.addWidget(self.family, 1)
+        style_row.addWidget(self.bold)
+        style_row.addWidget(self.italic)
+        form = QFormLayout()
+        form.addRow("Schrift", style_row)
+        form.addRow("Grösse", self.size)
+        color_row = QHBoxLayout()
+        color_row.addWidget(self.current)
+        color_row.addLayout(self.colors, 1)
+        form.addRow("Farbe", color_row)
+
+        self.font_note = QLabel()
+        self.font_note.setWordWrap(True)
+        self.font_note.setObjectName("propName")
+        self.warning = QLabel()
+        self.warning.setWordWrap(True)
+        self.warning.setObjectName("errorText")
+        self.commit_btn = QPushButton("Übernehmen")
+        self.commit_btn.setToolTip("Text übernehmen (Ctrl+Enter oder Klick neben den Text)")
+        self.cancel_btn = QPushButton("Abbrechen")
+        self.cancel_btn.setToolTip("Änderung verwerfen (Esc)")
+        self.commit_btn.clicked.connect(lambda: self.ctl.text_box and self.ctl.text_box.finish())
+        self.cancel_btn.clicked.connect(
+            lambda: self.ctl.text_box and self.ctl.text_box.finish(cancel=True)
+        )
+        self.limits = QLabel(LIMITS_TEXT)
+        self.limits.setWordWrap(True)
+        self.limits.setObjectName("hint")
+
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.addLayout(form)
+        lay.addWidget(self.font_note)
+        lay.addWidget(self.warning)
+        btns = QHBoxLayout()
+        btns.addWidget(self.commit_btn)
+        btns.addWidget(self.cancel_btn)
+        lay.addLayout(btns)
+        lay.addSpacing(8)
+        lay.addWidget(self.limits)
+
+        self.family.currentIndexChanged.connect(lambda _i: self._font_changed())
+        self.bold.toggled.connect(lambda _b: self._font_changed())
+        self.italic.toggled.connect(lambda _b: self._font_changed())
+        self.size.editingFinished.connect(self._size_changed)
+        controller.textEditChanged.connect(lambda _s: self.refresh())
+        self.refresh()
+
+    def _block(self, on: bool) -> None:
+        for w in (self.family, self.bold, self.italic, self.size):
+            w.blockSignals(on)
+
+    def refresh(self) -> None:
+        from blatt.core.text_edit import font_family_key
+
+        st = self.ctl.text_edit
+        self._block(True)
+        if st is not None:
+            fam, bold, italic = font_family_key(st.font)
+            size, color = st.size, st.color
+        else:
+            t = self.ctx.text
+            fam, bold, italic, size, color = t.family, t.bold, t.italic, t.size, t.color
+        idx = self.family.findData(fam)
+        if idx < 0 and st is not None:
+            # Originalschrift (z. B. Garamond) zur Auswahl hinzufügen
+            self.family.addItem(st.font.display.replace(" fett", "").replace(" kursiv", ""), fam)
+            idx = self.family.count() - 1
+        self.family.setCurrentIndex(max(0, idx))
+        self.bold.setChecked(bold)
+        self.italic.setChecked(italic)
+        self.size.setValue(size)
+        self._block(False)
+        self.current.setStyleSheet(
+            f"background: {QColor.fromRgbF(*color).name()};"
+            " border-radius: 10px; border: 2px solid #E0823D;"
+        )
+        editing = st is not None
+        self.commit_btn.setVisible(editing)
+        self.cancel_btn.setVisible(editing)
+        if editing and not st.is_new:
+            self.font_note.setText(st.font.note)
+            warn = []
+            if st.block.mixed:
+                warn.append("Dieser Absatz hat gemischte Formatierung; sie wird vereinheitlicht.")
+            if not st.font.exact:
+                warn.append(
+                    "Die Originalschrift ist nicht verfügbar; die Ersatzschrift kann "
+                    "etwas anders aussehen."
+                )
+            self.warning.setText("\n".join(warn))
+        elif editing:
+            self.font_note.setText(f"Neuer Text · {st.font.display}")
+            self.warning.setText("")
+        else:
+            self.font_note.setText(
+                "Klick auf vorhandenen Text: bearbeiten.\n"
+                "Klick daneben: neuen Text schreiben (Rahmen ziehen = "
+                "Zeilenumbruch in dieser Breite)."
+            )
+            self.warning.setText("")
+        self.warning.setVisible(bool(self.warning.text()))
+
+    def _current_font(self):
+        from blatt.core.text_edit import new_text_font, resolve_font
+
+        fam = self.family.currentData() or "arial"
+        st = self.ctl.text_edit
+        if fam.startswith("orig:") and st is not None and st.block is not None:
+            return resolve_font(
+                st.block.font,
+                (16 if self.bold.isChecked() else 0) | (2 if self.italic.isChecked() else 0),
+            )
+        return new_text_font(fam, self.bold.isChecked(), self.italic.isChecked())
+
+    def _font_changed(self) -> None:
+        if self.ctl.text_edit is not None:
+            self.ctl.update_text_edit(font=self._current_font())
+        else:
+            t = self.ctx.text
+            t.family = self.family.currentData() or "arial"
+            t.bold = self.bold.isChecked()
+            t.italic = self.italic.isChecked()
+            self.changed.emit()
+        self.refresh()
+
+    def _size_changed(self) -> None:
+        if self.ctl.text_edit is not None:
+            self.ctl.update_text_edit(size=self.size.value())
+        else:
+            self.ctx.text.size = self.size.value()
+            self.changed.emit()
+
+    def _set_color(self, rgb) -> None:
+        if self.ctl.text_edit is not None:
+            self.ctl.update_text_edit(color=rgb)
+        else:
+            self.ctx.text.color = rgb
+            self.changed.emit()
+        self.refresh()
+
+    def _custom_color(self) -> None:
+        c = QColorDialog.getColor(parent=self, title="Textfarbe")
+        if c.isValid():
+            self._set_color(_to_rgb(c))
+
+
+class FieldPanel(QWidget):
+    """Eigenschaften des gewählten Formularfelds (Formularfeld-Werkzeuge)."""
+
+    def __init__(self, controller: ToolController, parent=None) -> None:
+        super().__init__(parent)
+        self.ctl = controller
+        self.name = QLineEdit()
+        self.name.editingFinished.connect(lambda: self.ctl.rename_selected_field(self.name.text()))
+        self.options = QPlainTextEdit()
+        self.options.setPlaceholderText("Ein Eintrag pro Zeile")
+        self.options.setMaximumHeight(120)
+        self.options_btn = QPushButton("Einträge übernehmen")
+        self.options_btn.clicked.connect(
+            lambda: self.ctl.set_selected_field_options(self.options.toPlainText().splitlines())
+        )
+        self.value = QLabel()
+        self.value.setWordWrap(True)
+        self.delete_btn = QPushButton("Feld löschen")
+        self.delete_btn.clicked.connect(self.ctl.delete_selected_field)
+        form = QFormLayout()
+        form.addRow("Name", self.name)
+        form.addRow("Wert", self.value)
+        self.opt_label = QLabel("Einträge")
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.addLayout(form)
+        lay.addWidget(self.opt_label)
+        lay.addWidget(self.options)
+        lay.addWidget(self.options_btn)
+        lay.addSpacing(8)
+        lay.addWidget(self.delete_btn)
+
+    def show_field(self, f) -> None:
+        self.name.setText(f.name)
+        self.value.setText(f.value or "–")
+        is_choice = f.kind in ("combobox", "listbox")
+        for w in (self.opt_label, self.options, self.options_btn):
+            w.setVisible(is_choice)
+        if is_choice:
+            self.options.setPlainText("\n".join(f.options))
+
+
 class AnnotationPanel(QWidget):
     """Zeigt entweder den Stil des aktiven Werkzeugs oder den gewählten Kommentar."""
 
@@ -244,10 +489,16 @@ class AnnotationPanel(QWidget):
         layout.addWidget(self.scale_box)
         layout.addWidget(self.stamp_box)
         layout.addWidget(self.content_box)
+        self.text_panel = TextToolPanel(controller, context)
+        self.text_panel.changed.connect(self.stampsChanged)
+        self.field_panel = FieldPanel(controller)
+        layout.addWidget(self.text_panel)
+        layout.addWidget(self.field_panel)
         layout.addStretch(1)
 
         controller.toolChanged.connect(lambda _t: self.refresh())
         controller.selectionChanged.connect(lambda _i: self.refresh())
+        controller.fieldSelected.connect(lambda _f: self.refresh())
         self.refresh()
 
     # ---- Anzeige --------------------------------------------------------------
@@ -261,6 +512,8 @@ class AnnotationPanel(QWidget):
             self.stamp_box,
             self.content_box,
             self.stack_empty,
+            self.text_panel,
+            self.field_panel,
         ):
             w.hide()
         if info is not None:
@@ -296,6 +549,20 @@ class AnnotationPanel(QWidget):
             return
         self.title.setText(TOOLS[tool])
         self.subtitle.setText(_hint(tool))
+        if tool == "edittext":
+            self.text_panel.refresh()
+            self.text_panel.show()
+            return
+        if tool.startswith("field_"):
+            f = self.ctl.selected_field
+            if f is not None:
+                self.title.setText(f"{f.label} „{f.name}“")
+                self.subtitle.setText(f"Seite {f.page + 1}")
+                self.field_panel.show_field(f)
+                self.field_panel.show()
+            return
+        if tool in ("image", "link"):
+            return
         if tool == "stamp":
             self._fill_stamps()
             self.stamp_box.show()
@@ -459,6 +726,17 @@ def _hint(tool: str) -> str:
         "stamp": "",
         "distance": "Strecke ziehen. Massstab unten einstellen.",
         "area": "Eckpunkte anklicken, Doppelklick oder Enter schliesst die Fläche.",
+        "edittext": "Text direkt im PDF ändern oder neu schreiben.",
+        "image": "Rahmen ziehen oder klicken, dann Bild wählen. Rechtsklick auf ein Bild: "
+        "ersetzen oder löschen.",
+        "link": "Rahmen um den Linkbereich ziehen. Links öffnen: mit dem Auswahl-Werkzeug "
+        "anklicken.",
+        "field_text": "Rahmen ziehen oder klicken. Ein vorhandenes Feld anklicken, um es zu "
+        "bearbeiten.",
+        "field_checkbox": "Klicken, um ein Kontrollkästchen anzulegen.",
+        "field_radio": "Klicken; Optionsfelder derselben Gruppe schliessen sich gegenseitig aus.",
+        "field_combobox": "Rahmen ziehen oder klicken, dann Einträge eingeben.",
+        "field_signature": "Rahmen für die Unterschrift ziehen.",
     }.get(tool, "")
 
 

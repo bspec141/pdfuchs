@@ -128,3 +128,20 @@ def test_large_document_opens_quickly(fixtures):
     assert s.page_count == 600
     assert time.perf_counter() - t0 < 3.0
     s.close()
+
+
+def test_save_subsets_added_fonts(fixtures, tmp_path):
+    from blatt.core import text_edit as te
+
+    session = DocumentSession.open(fixtures / "text.pdf")
+    session.modify(
+        "Text", lambda d: te.add_text(d[0], (72, 300), "Neuer Text", te.new_text_font("arial"), 12)
+    )
+    session.fonts_added = True
+    out = session.save(tmp_path / "out.pdf")
+    assert out.stat().st_size < 120_000  # ohne Teilmenge wäre Arial allein ~600 KB
+    import pymupdf
+
+    with pymupdf.open(out) as d:
+        assert "Neuer Text" in d[0].get_text()
+    session.close()

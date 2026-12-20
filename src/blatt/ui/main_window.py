@@ -37,6 +37,8 @@ from PySide6.QtWidgets import (
 )
 
 from blatt import APP_NAME, __version__
+from blatt.core import content as content_ops
+from blatt.core import forms as form_ops
 from blatt.core import pages as page_ops
 from blatt.core.errors import BlattError, PasswordRequiredError, WrongPasswordError
 from blatt.core.session import DocumentSession
@@ -52,6 +54,7 @@ from blatt.ui.dialogs import (
     ask_insert_position,
     ask_password,
 )
+from blatt.ui.document_dialogs import FlattenDialog, HeaderFooterDialog, WatermarkDialog
 from blatt.ui.document_tab import DocumentTab
 from blatt.ui.icons import icon, render_svg
 from blatt.ui.page_view import ZOOM_STEPS
@@ -364,6 +367,26 @@ class MainWindow(QMainWindow):
         )
         self.act_auto_update.setChecked(self.settings.auto_update)
         self.act_about = A("Hilfe", "Ü&ber Blatt", self.show_about, None, "info")
+        # Dokument
+        self.act_header = A(
+            "Dokument",
+            "&Kopf- und Fusszeile …",
+            lambda: self.header_footer("header"),
+            None,
+            "header",
+        )
+        self.act_numbers = A(
+            "Dokument",
+            "&Seitenzahlen …",
+            lambda: self.header_footer("numbers"),
+            None,
+            "page-numbers",
+        )
+        self.act_bates = A("Dokument", "&Bates-Nummerierung …", lambda: self.header_footer("bates"))
+        self.act_watermark = A(
+            "Dokument", "&Wasserzeichen …", self.add_watermark, None, "watermark"
+        )
+        self.act_flatten = A("Dokument", "Formular &reduzieren (einbrennen) …", self.flatten_form)
         # Kommentar-Werkzeuge
         self.tool_actions: dict[str, QAction] = {}
         shortcuts = {
@@ -371,7 +394,9 @@ class MainWindow(QMainWindow):
             "hand": "H",
             "highlight": "Ctrl+Shift+H",
             "note": "N",
-            "textbox": "T",
+            "edittext": "T",
+            "textbox": "B",
+            "image": "I",
             "ink": "P",
             "rect": "R",
             "circle": "E",
@@ -382,9 +407,10 @@ class MainWindow(QMainWindow):
         }
         group = QActionGroup(self)
         group.setExclusive(True)
+        tool_groups = {"edittext": "Bearbeiten", "image": "Bearbeiten", "link": "Bearbeiten"}
         for key, label in TOOLS.items():
             act = A(
-                "Kommentare",
+                tool_groups.get(key, "Formular" if key.startswith("field_") else "Kommentare"),
                 label,
                 lambda on, k=key: on and self.set_tool(k),
                 shortcuts.get(key),
@@ -421,6 +447,9 @@ class MainWindow(QMainWindow):
         m.addActions([self.act_undo, self.act_redo])
         m.addSeparator()
         m.addAction(self.act_copy)
+        m.addSeparator()
+        for key in ("edittext", "image", "link"):
+            m.addAction(self.tool_actions[key])
         m.addSeparator()
         m.addActions([self.act_find, self.act_palette])
 
@@ -470,6 +499,21 @@ class MainWindow(QMainWindow):
         m.addSeparator()
         m.addAction(self.act_delete_annot)
 
+        m = bar.addMenu("&Dokument")
+        m.addActions([self.act_header, self.act_numbers, self.act_bates, self.act_watermark])
+        m.addSeparator()
+        fm = m.addMenu("&Formularfeld anlegen")
+        for key in (
+            "field_text",
+            "field_checkbox",
+            "field_radio",
+            "field_combobox",
+            "field_signature",
+        ):
+            fm.addAction(self.tool_actions[key])
+        m.addAction(self.act_flatten)
+        self.document_menu = m
+
         m = bar.addMenu("&Werkzeuge")
         m.addActions([self.act_merge, self.act_split])
 
@@ -518,13 +562,29 @@ class MainWindow(QMainWindow):
         tb.addWidget(self.zoom_box)
         tb.addAction(self.act_zoom_in)
         tb.addSeparator()
-        for key in ("select", "hand", "highlight", "note", "textbox", "ink"):
+        for key in ("select", "hand", "edittext", "highlight", "note", "textbox", "ink"):
             tb.addAction(self.tool_actions[key])
         tb.addWidget(
             self._tool_menu_button("tool-shapes", "Formen", ["rect", "circle", "line", "arrow"])
         )
         tb.addAction(self.tool_actions["stamp"])
         tb.addWidget(self._tool_menu_button("tool-measure", "Messen", ["distance", "area"]))
+        tb.addSeparator()
+        tb.addAction(self.tool_actions["image"])
+        tb.addAction(self.tool_actions["link"])
+        tb.addWidget(
+            self._tool_menu_button(
+                "tool-field_text",
+                "Formularfelder",
+                [
+                    "field_text",
+                    "field_checkbox",
+                    "field_radio",
+                    "field_combobox",
+                    "field_signature",
+                ],
+            )
+        )
         tb.addSeparator()
         tb.addAction(self.act_find)
 
@@ -829,6 +889,7 @@ class MainWindow(QMainWindow):
         tab = self.current_tab()
         if not tab:
             return False
+        tab.tools.finish_editing()
         if tab.session.path is None:
             return self.save_as()
         return self._save_to(tab, None)
@@ -837,6 +898,7 @@ class MainWindow(QMainWindow):
         tab = self.current_tab()
         if not tab:
             return False
+        tab.tools.finish_editing()
         start = str(tab.session.path or Path(self.settings.last_dir) / tab.session.display_name)
         target, _ = QFileDialog.getSaveFileName(self, "Speichern unter", start, PDF_FILTER)
         if not target:
@@ -895,6 +957,66 @@ class MainWindow(QMainWindow):
         palette.move(geo.x() + (geo.width() - palette.width()) // 2, geo.y() + 90)
         palette.field.setFocus()
         palette.exec()
+
+    # ---- Dokument -------------------------------------------------------------
+
+    def header_footer(self, mode: str) -> None:
+        tab = self.current_tab()
+        if not tab:
+            return
+        dlg = HeaderFooterDialog(tab.session.page_count, tab.current_page, mode, self)
+        if not dlg.exec():
+            return
+        spec = dlg.spec()
+        pages = dlg.range.pages()
+        name = tab.session.display_name
+        labels = {
+            "header": "Kopf-/Fusszeile",
+            "numbers": "Seitenzahlen",
+            "bates": "Bates-Nummerierung",
+        }
+        try:
+            n = tab.apply(
+                labels[mode], lambda d: content_ops.apply_header_footer(d, spec, pages, name)
+            )
+        except BlattError as exc:
+            self.show_error(exc)
+            return
+        tab.session.fonts_added = True
+        self.statusBar().showMessage(f"{labels[mode]} auf {n} Seiten eingefügt", 4000)
+
+    def add_watermark(self) -> None:
+        tab = self.current_tab()
+        if not tab:
+            return
+        dlg = WatermarkDialog(tab.session.page_count, tab.current_page, self)
+        if not dlg.exec():
+            return
+        wm = dlg.watermark()
+        pages = dlg.range.pages()
+        try:
+            n = tab.apply("Wasserzeichen", lambda d: content_ops.apply_watermark(d, wm, pages))
+        except BlattError as exc:
+            self.show_error(exc)
+            return
+        tab.session.fonts_added = True
+        self.statusBar().showMessage(f"Wasserzeichen auf {n} Seiten eingefügt", 4000)
+
+    def flatten_form(self) -> None:
+        tab = self.current_tab()
+        if not tab:
+            return
+        tab.tools.finish_editing()
+        with tab.session.lock:
+            count = len(form_ops.list_fields(tab.session.doc))
+        dlg = FlattenDialog(count, self)
+        if not dlg.exec():
+            return
+        include = dlg.comments.isChecked()
+        try:
+            tab.apply("Formular reduzieren", lambda d: form_ops.flatten(d, include))
+        except BlattError as exc:
+            self.show_error(exc)
 
     # ---- Kommentare -----------------------------------------------------------
 

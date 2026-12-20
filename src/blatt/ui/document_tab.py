@@ -100,6 +100,7 @@ class DocumentTab(QWidget):
         self.comments.deleteRequested.connect(self._comment_delete)
         self.tools.toolChanged.connect(lambda _t: self._update_right())
         self.tools.selectionChanged.connect(lambda _i: self._update_right())
+        self.view.zoomChanged.connect(lambda _z: self.tools.finish_editing())
         self.set_theme(theme)
 
     # ---- Zustand --------------------------------------------------------------
@@ -150,6 +151,7 @@ class DocumentTab(QWidget):
         self.outline.reload()
         self.comments.reload()
         self.tools.refresh_selection()
+        self.tools.refresh_field_selection()
         self.props.refresh(self.view.current_page)
         if self.search.isVisible() and self.search.field.text().strip():
             self.search.start_search()

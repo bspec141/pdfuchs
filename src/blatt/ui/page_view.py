@@ -421,6 +421,10 @@ class PageView(QAbstractScrollArea):
     # ---- Ereignisse -----------------------------------------------------------
 
     def scrollContentsBy(self, dx: int, dy: int) -> None:
+        # offene Editoren (Text bearbeiten, Formularfeld) mit der Seite mitbewegen
+        for child in self.viewport().children():
+            if hasattr(child, "finish") and hasattr(child, "move"):
+                child.move(child.pos() + QPoint(dx, dy))
         self.viewport().update()
         self._update_current()
 
@@ -543,6 +547,12 @@ class PageView(QAbstractScrollArea):
             self.tool_handler.double_click(event)
             return
         super().mouseDoubleClickEvent(event)
+
+    def contextMenuEvent(self, event) -> None:
+        if self.tool_handler is not None and hasattr(self.tool_handler, "context_menu"):
+            self.tool_handler.context_menu(QPointF(event.pos()), event.globalPos())
+            return
+        super().contextMenuEvent(event)
 
     def update_cursor(self) -> None:
         if self.pan_mode:

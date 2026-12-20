@@ -34,8 +34,15 @@ Blatt wird in Phasen gebaut. Die Liste zeigt, was bereits funktioniert (✅) und
   Stempel (8 eingebaute, eigene Text- und Bildstempel), Abstand und Fläche messen mit Massstab,
   Kommentarliste, Kommentare verschieben, umfärben, löschen, Text markieren und kopieren
   (Ctrl+C), Undo/Redo für alles
-- ⏳ **Phase 3 – Bearbeiten & Formulare:** Text hinzufügen und bearbeiten, Bilder, Links,
-  Kopf-/Fusszeilen, Seitenzahlen, Bates-Nummern, Wasserzeichen, Formulare ausfüllen und erstellen
+- ✅ **Phase 3 – Bearbeiten & Formulare:** Text direkt im PDF bearbeiten (Klick auf einen
+  Absatz, tippen, fertig – gleiche Schrift, Grösse und Farbe, Absatz wird neu umbrochen) und
+  neuen Text einfügen; Bilder einfügen, ersetzen, löschen; Links (Web/E-Mail/Seite);
+  Kopf-/Fusszeilen, Seitenzahlen, Bates-Nummerierung, Wasserzeichen (Text oder Bild);
+  Formulare ausfüllen, Felder anlegen (Text, Kontrollkästchen, Optionsfeld, Auswahlliste,
+  Signaturfeld), Formular reduzieren.
+  *Grenzen beim Bearbeiten:* nachfolgender Inhalt verschiebt sich nicht, gemischte
+  Formatierung in einem Absatz wird vereinheitlicht, fehlt die Originalschrift, nimmt Blatt eine
+  ähnliche Windows-Schrift (wird angezeigt)
 - ⏳ **Phase 4 – Sicherheit & OCR:** echtes Schwärzen, Metadaten entfernen, AES-256-Passwortschutz,
   digitale Signaturen, OCR (Deutsch + Englisch)
 - ⏳ **Phase 5 – Konvertieren & Werkzeuge:** PDF ↔ Bilder, PDF → Text, Komprimieren, Vergleichen,

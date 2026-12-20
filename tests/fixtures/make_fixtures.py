@@ -68,7 +68,45 @@ def large_pdf(pages: int = 600) -> bytes:
     return data
 
 
+PARAGRAPH = (
+    "Wir danken Ihnen für Ihre Anfrage und bieten Ihnen die folgenden Leistungen an. "
+    "Alle Preise verstehen sich in Schweizer Franken und zuzüglich Mehrwertsteuer. "
+    "Das Angebot ist dreissig Tage gültig."
+)
+
+
+def edit_pdf() -> bytes:
+    """Seite 1: Überschrift (fett), Absatz über mehrere Zeilen, zentrierte Zeile, Grafik und
+    Bild; Seite 2 ist um 90° gedreht. Schriften sind eingebettete Teilmengen (wie im Alltag)."""
+    doc = pymupdf.open()
+    page = doc.new_page(width=595, height=842)
+    page.insert_font(fontname="AriB", fontfile="C:/Windows/Fonts/arialbd.ttf")
+    page.insert_font(fontname="Ari", fontfile="C:/Windows/Fonts/arial.ttf")
+    page.insert_text(
+        (72, 90), "Angebot Nr. 42", fontname="AriB", fontsize=20, color=(0.1, 0.2, 0.6)
+    )
+    page.insert_textbox((72, 120, 380, 220), PARAGRAPH, fontname="Ari", fontsize=11)
+    page.insert_textbox(
+        (72, 260, 523, 280), "Zentrierte Zeile", fontname="Ari", fontsize=11, align=1
+    )
+    page.insert_text((72, 330), "Mit freundlichen Grüssen", fontname="Ari", fontsize=11)
+    page.draw_rect((72, 400, 300, 440), color=(0, 0, 0), fill=(0.9, 0.9, 0.2))
+    pix = pymupdf.Pixmap(pymupdf.csRGB, pymupdf.IRect(0, 0, 40, 40), False)
+    pix.set_rect(pix.irect, (200, 30, 30))
+    page.insert_image((320, 400, 360, 440), pixmap=pix)
+    rot = doc.new_page(width=595, height=842)
+    rot.set_rotation(90)
+    rot.insert_font(fontname="Ari", fontfile="C:/Windows/Fonts/arial.ttf")
+    origin = pymupdf.Point(72, 100) * rot.derotation_matrix
+    rot.insert_text(origin, "Gedrehte Seite", fontname="Ari", fontsize=14, rotate=90)
+    doc.subset_fonts()
+    data = doc.tobytes(garbage=3, deflate=True)
+    doc.close()
+    return data
+
+
 def main() -> None:
+    (HERE / "edit.pdf").write_bytes(edit_pdf())
     (HERE / "other.pdf").write_bytes(other_pdf())
     (HERE / "large.pdf").write_bytes(large_pdf())
     (HERE / "text.pdf").write_bytes(text_pdf())

@@ -47,6 +47,9 @@ class DocumentSession:
         self.lock = threading.RLock()
         self.revision = 0
         self.dirty = False
+        # True, sobald Text mit eingebetteten Schriften geschrieben wurde: beim Speichern werden
+        # die Schriften auf die verwendeten Zeichen reduziert (sonst ~0,5 MB je Schrift)
+        self.fonts_added = False
         self._undo: list[_Snapshot] = []
         self._redo: list[_Snapshot] = []
 
@@ -165,9 +168,17 @@ class DocumentSession:
                     prefix=".blatt-", suffix=".pdf", dir=str(target.parent)
                 )
                 os.close(fd)
+                garbage = 1
+                if self.fonts_added:
+                    try:
+                        self.doc.subset_fonts()
+                        garbage = 3  # doppelte Schriftkopien zusammenführen
+                    except Exception:  # Teilmengen sind nur eine Grössenoptimierung
+                        garbage = 3
+                    self.fonts_added = False
                 self.doc.save(
                     tmp_name,
-                    garbage=1,
+                    garbage=garbage,
                     deflate=True,
                     encryption=pymupdf.PDF_ENCRYPT_KEEP,
                 )
