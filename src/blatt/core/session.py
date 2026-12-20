@@ -53,6 +53,7 @@ class DocumentSession:
         # Verschlüsselung beim Speichern: None = unverändert, "none" = entfernen,
         # sonst eine security.Encryption (AES-256). Gilt für alle weiteren Speichervorgänge.
         self.encryption: object | None = None
+        self.untitled_name = "Unbenannt.pdf"  # Anzeigename, solange es keine Datei gibt
         self._undo: list[_Snapshot] = []
         self._redo: list[_Snapshot] = []
 
@@ -69,13 +70,16 @@ class DocumentSession:
     def from_bytes(
         cls, data: bytes, name: str = "Dokument", password: str | None = None
     ) -> DocumentSession:
-        return cls(open_document(data, password, name=name), None, password)
+        session = cls(open_document(data, password, name=name), None, password)
+        if name and name != "Dokument":
+            session.untitled_name = name if name.lower().endswith(".pdf") else name + ".pdf"
+        return session
 
     # ---- Eigenschaften ----------------------------------------------------------
 
     @property
     def display_name(self) -> str:
-        return self.path.name if self.path else "Unbenannt.pdf"
+        return self.path.name if self.path else self.untitled_name
 
     @property
     def page_count(self) -> int:

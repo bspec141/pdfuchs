@@ -129,7 +129,39 @@ def scan_pdf() -> bytes:
     return data
 
 
+COMPARE_A = [
+    "Mietvertrag für die Wohnung an der Seestrasse 12.",
+    "Der Mietzins beträgt 1800 Franken pro Monat.",
+    "Die Kündigungsfrist beträgt drei Monate.",
+    "Haustiere sind nicht erlaubt.",
+]
+COMPARE_B = [
+    "Mietvertrag für die Wohnung an der Seestrasse 12.",
+    "Der Mietzins beträgt 1950 Franken pro Monat.",
+    "Die Kündigungsfrist beträgt drei Monate.",
+    "Ein Parkplatz ist inbegriffen.",
+]
+
+
+def compare_pdf(lines: list[str], second_page: str) -> bytes:
+    doc = pymupdf.open()
+    page = doc.new_page()
+    for i, line in enumerate(lines):
+        page.insert_text((72, 100 + i * 30), line, fontsize=12, fontname="helv")
+    page2 = doc.new_page()
+    page2.insert_text((72, 100), second_page, fontsize=12, fontname="helv")
+    data = doc.tobytes(garbage=3, deflate=True)
+    doc.close()
+    return data
+
+
+def compare_fixtures() -> None:
+    (HERE / "compare_a.pdf").write_bytes(compare_pdf(COMPARE_A, "Unterschrift Vermieter"))
+    (HERE / "compare_b.pdf").write_bytes(compare_pdf(COMPARE_B, "Unterschrift Vermieter"))
+
+
 def main() -> None:
+    compare_fixtures()
     (HERE / "scan.pdf").write_bytes(scan_pdf())
     (HERE / "edit.pdf").write_bytes(edit_pdf())
     (HERE / "other.pdf").write_bytes(other_pdf())

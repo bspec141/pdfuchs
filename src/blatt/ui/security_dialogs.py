@@ -45,7 +45,7 @@ def _buttons(dlg: QDialog, ok_text: str) -> QDialogButtonBox:
 def _hint(text: str) -> QLabel:
     lbl = QLabel(text)
     lbl.setWordWrap(True)
-    lbl.setObjectName("hintLabel")
+    lbl.setObjectName("hint")
     return lbl
 
 
@@ -259,7 +259,7 @@ class SignDialog(QDialog):
         self.password = QLineEdit(echoMode=QLineEdit.EchoMode.Password)
         self.cert_info = QLabel("")
         self.cert_info.setWordWrap(True)
-        self.cert_info.setObjectName("hintLabel")
+        self.cert_info.setObjectName("hint")
         self.password.editingFinished.connect(self._check_cert)
         self.field = QComboBox()
         self.new_field = new_field

@@ -38,12 +38,14 @@ from PySide6.QtWidgets import (
 
 from blatt import APP_NAME, __version__
 from blatt.core import content as content_ops
+from blatt.core import convert as convert_ops
 from blatt.core import forms as form_ops
 from blatt.core import pages as page_ops
 from blatt.core.errors import BlattError, PasswordRequiredError, WrongPasswordError
 from blatt.core.session import DocumentSession
 from blatt.ui.about_dialog import AboutDialog
 from blatt.ui.command_palette import CommandPalette
+from blatt.ui.convert_actions import ConvertActionsMixin
 from blatt.ui.default_app import open_default_app_settings
 from blatt.ui.dialogs import (
     PDF_FILTER,
@@ -135,7 +137,7 @@ class StartPage(QWidget):
         self.logo.setPixmap(render_svg("logo", 96, theme.text, theme.accent))
 
 
-class MainWindow(SecurityActionsMixin, QMainWindow):
+class MainWindow(SecurityActionsMixin, ConvertActionsMixin, QMainWindow):
     def __init__(self, settings: Settings | None = None) -> None:
         super().__init__()
         self.settings = settings or Settings()
@@ -358,6 +360,22 @@ class MainWindow(SecurityActionsMixin, QMainWindow):
         # Werkzeuge
         self.act_merge = A("Werkzeuge", "PDFs &zusammenführen …", self.merge_pdfs, None, "merge")
         self.act_split = A("Werkzeuge", "PDF &teilen …", self.split_pdf, None, "split")
+        self.act_export_images = A(
+            "Werkzeuge",
+            "Als &Bilder exportieren (PNG/JPG/TIFF) …",
+            self.export_images,
+            None,
+            "export-image",
+        )
+        self.act_export_text = A("Werkzeuge", "Als &Text exportieren …", self.export_text)
+        self.act_images_to_pdf = A(
+            "Werkzeuge", "Bilder zu &PDF …", lambda: self.images_to_pdf(), None, "image-to-pdf"
+        )
+        self.act_compress = A(
+            "Werkzeuge", "PDF &komprimieren …", self.compress_pdf, None, "compress"
+        )
+        self.act_compare = A("Werkzeuge", "PDFs &vergleichen …", self.compare_pdfs, None, "compare")
+        self.act_batch = A("Werkzeuge", "&Stapelverarbeitung …", self.batch_process, None, "batch")
         # Hilfe
         self.act_check_update = A("Hilfe", "Nach &Updates suchen …", self.check_updates_manual)
         self.act_auto_update = A(
@@ -464,6 +482,10 @@ class MainWindow(SecurityActionsMixin, QMainWindow):
         m.addSeparator()
         m.addAction(self.act_close_tab)
         m.addSeparator()
+        em = m.addMenu("&Exportieren")
+        em.addActions([self.act_export_images, self.act_export_text])
+        m.addAction(self.act_images_to_pdf)
+        m.addSeparator()
         m.addAction(self.act_default_app)
         m.addSeparator()
         m.addAction(self.act_quit)
@@ -553,6 +575,13 @@ class MainWindow(SecurityActionsMixin, QMainWindow):
 
         m = bar.addMenu("&Werkzeuge")
         m.addActions([self.act_merge, self.act_split])
+        m.addSeparator()
+        m.addActions([self.act_export_images, self.act_export_text, self.act_images_to_pdf])
+        m.addSeparator()
+        m.addActions([self.act_compress, self.act_compare])
+        m.addSeparator()
+        m.addAction(self.act_batch)
+        self.tools_menu = m
 
         m = bar.addMenu("&Hilfe")
         m.addActions([self.act_check_update, self.act_auto_update])
@@ -733,6 +762,9 @@ class MainWindow(SecurityActionsMixin, QMainWindow):
             self.act_sign,
             self.act_verify,
             self.act_ocr,
+            self.act_export_images,
+            self.act_export_text,
+            self.act_compress,
         ):
             act.setEnabled(has)
         self.act_save.setEnabled(has and (tab.session.dirty or tab.session.path is None))
@@ -1348,12 +1380,28 @@ class MainWindow(SecurityActionsMixin, QMainWindow):
             return []
         return [u.toLocalFile() for u in md.urls() if u.toLocalFile().lower().endswith(".pdf")]
 
+    @staticmethod
+    def _image_urls(event) -> list[Path]:
+        md = event.mimeData()
+        if not md.hasUrls():
+            return []
+        return [
+            Path(u.toLocalFile())
+            for u in md.urls()
+            if Path(u.toLocalFile()).suffix.lower() in convert_ops.IMAGE_INPUT_EXT
+        ]
+
     def dragEnterEvent(self, event: QDragEnterEvent) -> None:
-        if self._pdf_urls(event):
+        if self._pdf_urls(event) or self._image_urls(event):
             event.acceptProposedAction()
 
     def dropEvent(self, event: QDropEvent) -> None:
         files = self._pdf_urls(event)
+        images = self._image_urls(event)
+        if images and not files:
+            event.acceptProposedAction()
+            QTimer.singleShot(0, lambda: self.images_to_pdf(images))
+            return
         if files:
             event.acceptProposedAction()
             QTimer.singleShot(0, lambda: self.open_paths(files))

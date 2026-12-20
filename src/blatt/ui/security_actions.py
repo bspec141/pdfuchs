@@ -376,6 +376,7 @@ class SecurityActionsMixin:
             progress.setLabelText(f"Seite {i} von {n} erkannt …")
 
         def done(result) -> None:
+            progress.canceled.disconnect(job.cancel)
             progress.close()
             self._ocr_job = None
             if tab not in self.document_tabs():
@@ -409,6 +410,7 @@ class SecurityActionsMixin:
             )
 
         def failed(exc: BlattError) -> None:
+            progress.canceled.disconnect(job.cancel)
             progress.close()
             self._ocr_job = None
             if tab in self.document_tabs():  # Tab inzwischen geschlossen: nichts melden

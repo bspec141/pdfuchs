@@ -52,8 +52,11 @@ Blatt wird in Phasen gebaut. Die Liste zeigt, was bereits funktioniert (✅) und
   *Hinweise:* Änderungen an einem signierten Dokument machen beim Speichern die Signatur
   ungültig (Blatt warnt und bietet „Als Kopie speichern“ an); die Signaturprüfung läuft offline
   ohne Sperrlisten-Abfrage
-- ⏳ **Phase 5 – Konvertieren & Werkzeuge:** PDF ↔ Bilder, PDF → Text, Komprimieren, Vergleichen,
-  Stapelverarbeitung
+- ✅ **Phase 5 – Konvertieren & Werkzeuge:** PDF → PNG/JPG/TIFF (auch mehrseitiges TIFF),
+  Bilder → PDF (Bilder einfach ins Fenster ziehen), PDF → Text, Komprimieren mit wählbarer
+  Bildqualität, zwei PDFs vergleichen (Bericht mit beiden Fassungen nebeneinander, Unterschiede
+  farbig markiert), Stapelverarbeitung für ganze Ordner (OCR, Wasserzeichen, Komprimieren) –
+  alles im Hintergrund mit Fortschritt und Abbrechen
 - ⏳ **Phase 6 – Release 1.0**
 
 ## Installation
