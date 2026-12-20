@@ -24,12 +24,26 @@ WizardStyle=modern
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 PrivilegesRequiredOverridesAllowed=dialog
+; Windows über geänderte Dateizuordnungen informieren
+ChangesAssociations=yes
+CloseApplications=yes
 
 [Languages]
 Name: "de"; MessagesFile: "compiler:Languages\German.isl"
 Name: "en"; MessagesFile: "compiler:Default.isl"
 
+[CustomMessages]
+de.AssocTask=Blatt als PDF-Programm registrieren (erscheint unter „Öffnen mit“ und kann als Standard gewählt werden)
+en.AssocTask=Register Blatt as a PDF application (shows up in "Open with" and can be chosen as default)
+de.AssocGroup=Dateizuordnung:
+en.AssocGroup=File association:
+de.MakeDefault=Jetzt Blatt als Standard-App für PDFs festlegen (öffnet die Windows-Einstellungen)
+en.MakeDefault=Make Blatt the default PDF app now (opens Windows Settings)
+de.PdfDoc=PDF-Dokument
+en.PdfDoc=PDF document
+
 [Tasks]
+Name: "assocpdf"; Description: "{cm:AssocTask}"; GroupDescription: "{cm:AssocGroup}"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
@@ -40,5 +54,28 @@ Name: "{group}\Blatt"; Filename: "{app}\Blatt.exe"
 Name: "{group}\Blatt deinstallieren"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\Blatt"; Filename: "{app}\Blatt.exe"; Tasks: desktopicon
 
+[Registry]
+; HKA = HKLM bei Installation für alle Benutzer, sonst HKCU
+; ProgID
+Root: HKA; Subkey: "Software\Classes\Blatt.PDF"; ValueType: string; ValueName: ""; ValueData: "{cm:PdfDoc}"; Flags: uninsdeletekey; Tasks: assocpdf
+Root: HKA; Subkey: "Software\Classes\Blatt.PDF"; ValueType: string; ValueName: "FriendlyTypeName"; ValueData: "{cm:PdfDoc}"; Tasks: assocpdf
+Root: HKA; Subkey: "Software\Classes\Blatt.PDF\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\Blatt.exe"",0"; Tasks: assocpdf
+Root: HKA; Subkey: "Software\Classes\Blatt.PDF\shell\open"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "Blatt"; Tasks: assocpdf
+Root: HKA; Subkey: "Software\Classes\Blatt.PDF\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\Blatt.exe"" ""%1"""; Tasks: assocpdf
+; In „Öffnen mit“ für .pdf aufnehmen (ohne die bestehende Standard-App zu überschreiben)
+Root: HKA; Subkey: "Software\Classes\.pdf\OpenWithProgids"; ValueType: string; ValueName: "Blatt.PDF"; ValueData: ""; Flags: uninsdeletevalue; Tasks: assocpdf
+Root: HKA; Subkey: "Software\Classes\Applications\Blatt.exe"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "Blatt"; Flags: uninsdeletekey; Tasks: assocpdf
+Root: HKA; Subkey: "Software\Classes\Applications\Blatt.exe\SupportedTypes"; ValueType: string; ValueName: ".pdf"; ValueData: ""; Tasks: assocpdf
+Root: HKA; Subkey: "Software\Classes\Applications\Blatt.exe\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\Blatt.exe"" ""%1"""; Tasks: assocpdf
+; Capabilities: damit Blatt in „Standard-Apps“ der Windows-Einstellungen auftaucht
+Root: HKA; Subkey: "Software\Blatt"; Flags: uninsdeletekey; Tasks: assocpdf
+Root: HKA; Subkey: "Software\Blatt\Capabilities"; ValueType: string; ValueName: "ApplicationName"; ValueData: "Blatt"; Tasks: assocpdf
+Root: HKA; Subkey: "Software\Blatt\Capabilities"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "Freier PDF-Editor"; Tasks: assocpdf
+Root: HKA; Subkey: "Software\Blatt\Capabilities"; ValueType: string; ValueName: "ApplicationIcon"; ValueData: """{app}\Blatt.exe"",0"; Tasks: assocpdf
+Root: HKA; Subkey: "Software\Blatt\Capabilities\FileAssociations"; ValueType: string; ValueName: ".pdf"; ValueData: "Blatt.PDF"; Tasks: assocpdf
+Root: HKA; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "Blatt"; ValueData: "Software\Blatt\Capabilities"; Flags: uninsdeletevalue; Tasks: assocpdf
+
 [Run]
+Filename: "ms-settings:defaultapps?registeredAppMachine=Blatt"; Description: "{cm:MakeDefault}"; Flags: shellexec postinstall skipifsilent nowait; Tasks: assocpdf; Check: IsAdminInstallMode
+Filename: "ms-settings:defaultapps?registeredAppUser=Blatt"; Description: "{cm:MakeDefault}"; Flags: shellexec postinstall skipifsilent nowait; Tasks: assocpdf; Check: not IsAdminInstallMode
 Filename: "{app}\Blatt.exe"; Description: "{cm:LaunchProgram,Blatt}"; Flags: nowait postinstall skipifsilent

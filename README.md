@@ -2,12 +2,14 @@
 
 **Freier, quelloffener PDF-Editor für Windows.** Ohne Paywall, ohne Wasserzeichen, ohne Telemetrie.
 
-![Blatt im dunklen Theme](docs/screenshots/start-dark.png)
+![Blatt im dunklen Theme](docs/screenshots/document-dark.png)
 
 <details>
-<summary>Helles Theme</summary>
+<summary>Weitere Screenshots</summary>
 
-![Blatt im hellen Theme](docs/screenshots/start-light.png)
+![Helles Theme](docs/screenshots/document-light.png)
+![Volltextsuche](docs/screenshots/search-dark.png)
+![Startseite](docs/screenshots/start-dark.png)
 
 </details>
 
@@ -17,9 +19,14 @@ Blatt wird in Phasen gebaut. Die Liste zeigt, was bereits funktioniert (✅) und
 
 - ✅ **Phase 0 – Grundgerüst:** eigenes Design mit dunklem und hellem Theme, eigene Icons,
   Fehlerbehandlung beim Öffnen beschädigter oder geschützter PDFs, CI, Installer-Build
-- ⏳ **Phase 1 – Viewer & Seiten:** Tabs, Zoom, Drehen, Einzel-/Doppelseite, Volltextsuche,
-  Gliederung, zuletzt geöffnet, Drag & Drop; Seiten einfügen, löschen, verschieben, drehen,
-  extrahieren, zuschneiden; PDFs zusammenführen und teilen
+- ✅ **Phase 1 – Viewer & Seiten:** Tabs, Zoom (auch Ctrl+Mausrad), Ansicht drehen, Einzel-/
+  Doppelseite, Volltextsuche mit Hervorhebung, Lesezeichen/Gliederung, zuletzt geöffnet,
+  Drag & Drop; Seiten einfügen (leer oder aus PDF, auch per Drag auf die Thumbnails), löschen,
+  per Drag verschieben, drehen, extrahieren, zuschneiden; PDFs zusammenführen und teilen;
+  Rückgängig/Wiederholen; Befehlspalette (Ctrl+K); passwortgeschützte PDFs öffnen;
+  flüssig auch bei 500+ Seiten (Rendering im Hintergrund, nur sichtbare Seiten)
+- ✅ **Als Standard-PDF-App nutzbar:** der Installer registriert Blatt für .pdf; Doppelklick auf
+  weitere PDFs öffnet sie als Tab im laufenden Fenster
 - ⏳ **Phase 2 – Kommentare:** Hervorheben, Unterstreichen, Durchstreichen, Notizen, Textfeld,
   Freihand, Formen, Stempel, Messwerkzeuge, Kommentarliste, Undo/Redo
 - ⏳ **Phase 3 – Bearbeiten & Formulare:** Text hinzufügen und bearbeiten, Bilder, Links,
@@ -36,6 +43,17 @@ Den aktuellen Installer `Blatt-Setup-x.y.z.exe` gibt es unter
 [Releases](https://github.com/bspec141/blatt/releases). Der Installer ist nicht code-signiert;
 Windows SmartScreen zeigt deshalb beim ersten Start eine Warnung („Weitere Informationen“ →
 „Trotzdem ausführen“).
+
+### Blatt als Standard-App für PDFs
+
+Windows erlaubt Programmen nicht, sich selbst als Standard einzutragen. So geht es:
+
+1. Im Installer das Häkchen „Blatt als PDF-Programm registrieren“ aktiviert lassen.
+2. Am Ende „Jetzt Blatt als Standard-App für PDFs festlegen“ anhaken – die Windows-Einstellungen
+   öffnen sich direkt bei Blatt.
+3. Bei „.pdf“ auf Blatt umstellen.
+
+Später geht das jederzeit über **Datei → Als Standard-PDF-App festlegen …** in Blatt.
 
 ## Aus dem Quellcode starten
 
@@ -66,7 +84,7 @@ Zusätzlich nötig: [Inno Setup 6](https://jrsoftware.org/isinfo.php) und option
 
 ```powershell
 .\.venv\Scripts\pyinstaller packaging/blatt.spec --noconfirm
-iscc /DAppVersion=0.1.0 packaging\installer.iss
+iscc /DAppVersion=0.2.0 packaging\installer.iss
 ```
 
 Der Installer liegt danach in `packaging\Output\`. Ein Tag `v*` baut ihn automatisch per

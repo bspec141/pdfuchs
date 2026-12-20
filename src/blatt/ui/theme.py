@@ -130,6 +130,64 @@ QStatusBar {{
     background: {t.surface}; color: {t.muted};
     border-top: 1px solid {t.border};
 }}
+QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox {{
+    background: {t.raised}; border: 1px solid {t.border};
+    border-radius: 6px; padding: 4px 8px;
+    selection-background-color: {t.accent}; selection-color: {t.accent_text};
+}}
+QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus {{
+    border-color: {t.accent};
+}}
+QComboBox::drop-down {{ border: none; width: 18px; }}
+QComboBox QAbstractItemView {{
+    background: {t.surface}; border: 1px solid {t.border};
+    selection-background-color: {t.accent}; selection-color: {t.accent_text};
+}}
+QLineEdit#pageField {{ padding: 3px 4px; }}
+QLabel#pageTotal {{ color: {t.muted}; padding-right: 6px; }}
+QPushButton#primaryButton {{
+    background: {t.accent}; color: {t.accent_text}; border: none;
+    font-size: 11pt; font-weight: 600; padding: 9px 28px; border-radius: 9px;
+}}
+QPushButton#primaryButton:hover {{ background: {t.accent_hover}; }}
+QLabel#sectionTitle {{ color: {t.muted}; font-weight: 600; }}
+QListWidget#recentList {{
+    background: transparent; border: none; outline: none;
+}}
+QListWidget#recentList::item {{ padding: 6px 10px; border-radius: 6px; color: {t.text}; }}
+QListWidget#recentList::item:hover {{ background: {t.raised}; }}
+QListWidget#recentList::item:selected {{ background: {t.raised}; color: {t.text}; }}
+
+QSplitter::handle {{ background: {t.border}; }}
+QSplitter::handle:horizontal {{ width: 1px; }}
+QTabWidget#sidebar::pane {{ background: {t.surface}; border: none; }}
+QTabWidget#sidebar QTabBar::tab {{ padding: 6px 8px; margin: 4px 1px 0 1px; }}
+QTabWidget#sidebar QTabBar::tab:selected {{ background: {t.surface}; }}
+QListView#thumbnails, QTreeWidget#outline {{
+    background: {t.surface}; border: none; outline: none;
+}}
+QTreeWidget#outline::item {{ padding: 4px 2px; border-radius: 4px; }}
+QTreeWidget#outline::item:hover {{ background: {t.raised}; }}
+QTreeWidget#outline::item:selected {{ background: {t.accent}; color: {t.accent_text}; }}
+QLabel#emptyHint, QLabel#hint {{ color: {t.muted}; padding: 6px; }}
+QLabel#errorText {{ color: #E5484D; }}
+QWidget#properties {{ background: {t.surface}; }}
+QLabel#panelTitle {{ font-weight: 600; font-size: 11pt; }}
+QLabel#propName {{ color: {t.muted}; }}
+QWidget#searchBar {{ background: {t.surface}; border-bottom: 1px solid {t.border}; }}
+QWidget#searchBar QToolButton {{ border: none; border-radius: 6px; padding: 4px; }}
+QWidget#searchBar QToolButton:hover {{ background: {t.raised}; }}
+QLabel#searchCount {{ color: {t.muted}; padding-left: 6px; }}
+QDialog#commandPalette {{
+    background: {t.surface}; border: 1px solid {t.accent}; border-radius: 10px;
+}}
+QLineEdit#paletteField {{ font-size: 12pt; padding: 8px 10px; }}
+QListWidget#paletteList {{ background: transparent; border: none; outline: none; }}
+QListWidget#paletteList::item {{ padding: 7px 10px; border-radius: 6px; }}
+QListWidget#paletteList::item:selected {{ background: {t.accent}; color: {t.accent_text}; }}
+QListWidget {{ background: {t.raised}; border: 1px solid {t.border}; border-radius: 6px; }}
+QRadioButton::indicator:checked {{ background: {t.accent}; border-radius: 6px; }}
+
 QScrollBar:vertical {{ background: transparent; width: 10px; margin: 0; }}
 QScrollBar::handle:vertical {{ background: {t.border}; border-radius: 5px; min-height: 30px; }}
 QScrollBar::handle:vertical:hover {{ background: {t.muted}; }}

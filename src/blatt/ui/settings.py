@@ -7,6 +7,8 @@ from pathlib import Path
 
 from PySide6.QtCore import QSettings
 
+from blatt.core.recent import add_recent, remove_recent
+
 
 def config_dir() -> Path:
     override = os.environ.get("BLATT_CONFIG_DIR")
@@ -19,6 +21,10 @@ class Settings:
     def __init__(self) -> None:
         self._s = QSettings(str(config_dir() / "settings.ini"), QSettings.Format.IniFormat)
 
+    def _set(self, key: str, value) -> None:
+        self._s.setValue(key, value)
+        self._s.sync()
+
     @property
     def theme(self) -> str:
         value = self._s.value("ui/theme", "dark")
@@ -26,13 +32,63 @@ class Settings:
 
     @theme.setter
     def theme(self, value: str) -> None:
-        self._s.setValue("ui/theme", value)
-        self._s.sync()
+        self._set("ui/theme", value)
 
     def window_geometry(self) -> bytes | None:
         value = self._s.value("ui/geometry")
         return bytes(value) if value else None
 
     def set_window_geometry(self, data: bytes) -> None:
-        self._s.setValue("ui/geometry", data)
-        self._s.sync()
+        self._set("ui/geometry", data)
+
+    # ---- Zuletzt geöffnet -------------------------------------------------------
+
+    @property
+    def recent_files(self) -> list[str]:
+        value = self._s.value("files/recent", [])
+        if isinstance(value, str):  # QSettings liefert bei einem Eintrag einen String
+            value = [value]
+        return [str(v) for v in value or [] if v]
+
+    def add_recent(self, path: str | Path) -> None:
+        self._set("files/recent", add_recent(self.recent_files, path))
+
+    def remove_recent(self, path: str | Path) -> None:
+        self._set("files/recent", remove_recent(self.recent_files, path))
+
+    def clear_recent(self) -> None:
+        self._set("files/recent", [])
+
+    @property
+    def last_dir(self) -> str:
+        return str(self._s.value("files/last_dir", str(Path.home() / "Documents")))
+
+    @last_dir.setter
+    def last_dir(self, value: str) -> None:
+        self._set("files/last_dir", value)
+
+    # ---- Ansicht ----------------------------------------------------------------
+
+    @property
+    def two_page(self) -> bool:
+        return str(self._s.value("view/two_page", "false")).lower() == "true"
+
+    @two_page.setter
+    def two_page(self, value: bool) -> None:
+        self._set("view/two_page", "true" if value else "false")
+
+    @property
+    def show_sidebar(self) -> bool:
+        return str(self._s.value("view/sidebar", "true")).lower() == "true"
+
+    @show_sidebar.setter
+    def show_sidebar(self, value: bool) -> None:
+        self._set("view/sidebar", "true" if value else "false")
+
+    @property
+    def show_properties(self) -> bool:
+        return str(self._s.value("view/properties", "true")).lower() == "true"
+
+    @show_properties.setter
+    def show_properties(self, value: bool) -> None:
+        self._set("view/properties", "true" if value else "false")
