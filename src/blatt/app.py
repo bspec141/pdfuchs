@@ -54,7 +54,7 @@ def pdf_args(argv: list[str]) -> list[str]:
     return [str(Path(a).resolve()) for a in argv[1:] if not a.startswith("-")]
 
 
-def send_to_running_instance(files: list[str], timeout_ms: int = 2000) -> bool:
+def send_to_running_instance(files: list[str], timeout_ms: int = 5000) -> bool:
     """True, wenn bereits eine Instanz läuft und den Empfang der Dateien bestätigt hat.
 
     Protokoll: eine Zeile JSON (Liste von Pfaden) + ``\\n``, Antwort ``ok\\n``.
