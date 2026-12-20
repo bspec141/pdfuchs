@@ -100,7 +100,9 @@ def main() -> None:
     settle(app, 0.6)
     win.set_tool("fill")
     ctl = ftab.tools
-    for slot, value in zip(ctl.page_slots(0), ["Muster", "Anna", "Bahnhofstrasse 12"], strict=False):
+    for slot, value in zip(
+        ctl.page_slots(0), ["Muster", "Anna", "Bahnhofstrasse 12"], strict=False
+    ):
         ctl.open_slot(slot)
         ctl.field_editor.setText(value)
         ctl.field_editor.finish()
