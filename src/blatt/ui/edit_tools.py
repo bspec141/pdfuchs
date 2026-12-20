@@ -12,11 +12,11 @@ from PySide6.QtGui import QColor, QDesktopServices, QKeyEvent, QPainter, QPen
 from PySide6.QtWidgets import (
     QFileDialog,
     QInputDialog,
-    QLineEdit,
     QMenu,
     QMessageBox,
     QPlainTextEdit,
 )
+from shiboken6 import isValid
 
 from blatt.core import annotations as an
 from blatt.core import content as ct
@@ -24,6 +24,7 @@ from blatt.core import forms
 from blatt.core import security as sec
 from blatt.core import text_edit as te
 from blatt.core.errors import BlattError
+from blatt.ui.theme import ACCENT
 
 if TYPE_CHECKING:
     from blatt.ui.tools import ToolContext
@@ -35,7 +36,7 @@ FIELD_TOOLS = {
     "field_combobox": "combobox",
     "field_signature": "signature",
 }
-EDIT_TOOLS = {"edittext", "image", "link", "redact", "sign", *FIELD_TOOLS}
+EDIT_TOOLS = {"fill", "edittext", "image", "link", "redact", "sign", *FIELD_TOOLS}
 DEFAULT_FIELD_SIZE = {
     "text": (160, 22),
     "checkbox": (14, 14),
@@ -45,6 +46,17 @@ DEFAULT_FIELD_SIZE = {
 }
 IMAGE_FILTER = "Bilder (*.png *.jpg *.jpeg *.bmp *.gif *.tif *.tiff)"
 SAFE_SCHEMES = {"http", "https", "mailto"}
+CAP_MID = 0.36  # Mitte der Grossbuchstaben über der Grundlinie (Anteil der Schriftgrösse)
+
+
+def _line_box(ln: te.TextLine) -> tuple[float, float, float, float]:
+    boxes = ln.char_boxes or [ln.bbox]
+    return (
+        min(b[0] for b in boxes),
+        min(b[1] for b in boxes),
+        max(b[2] for b in boxes),
+        max(b[3] for b in boxes),
+    )
 
 
 @dataclass
@@ -101,7 +113,7 @@ class TextEditBox(QPlainTextEdit):
         c = QColor.fromRgbF(*color).name()
         self.setStyleSheet(
             "QPlainTextEdit#textEditBox { background: rgba(255,255,255,245); "
-            f"color: {c}; border: 2px solid #E0823D; border-radius: 2px; padding: 0px; "
+            f"color: {c}; border: 2px solid {ACCENT}; border-radius: 2px; padding: 0px; "
             f"font-family: '{family}'; font-size: {max(6, round(px))}px; "
             f"font-weight: {700 if bold else 400}; "
             f"font-style: {'italic' if italic else 'normal'}; }}"
@@ -134,77 +146,6 @@ class TextEditBox(QPlainTextEdit):
             self._on_commit(text)
 
 
-class FieldLineEdit(QLineEdit):
-    """Einzeiliges Textfeld zum Ausfüllen eines Formularfelds."""
-
-    def __init__(self, parent, on_commit) -> None:
-        super().__init__(parent)
-        self._on_commit = on_commit
-        self._done = False
-        self.setStyleSheet(
-            "QLineEdit { background: white; color: #111; "
-            "border: 2px solid #E0823D; padding: 0 2px; }"
-        )
-        self.returnPressed.connect(self.finish)
-
-    def keyPressEvent(self, event: QKeyEvent) -> None:
-        if event.key() == Qt.Key.Key_Escape:
-            self.finish(cancel=True)
-            return
-        super().keyPressEvent(event)
-
-    def focusOutEvent(self, event) -> None:
-        super().focusOutEvent(event)
-        self.finish()
-
-    def finish(self, cancel: bool = False) -> None:
-        if self._done:
-            return
-        self._done = True
-        text = self.text()
-        self.hide()
-        self.deleteLater()
-        if not cancel:
-            self._on_commit(text)
-
-
-class FieldTextEdit(QPlainTextEdit):
-    """Mehrzeiliges Formularfeld: Ctrl+Enter oder Klick daneben übernimmt."""
-
-    def __init__(self, parent, on_commit) -> None:
-        super().__init__(parent)
-        self._on_commit = on_commit
-        self._done = False
-        self.setStyleSheet(
-            "QPlainTextEdit { background: white; color: #111; border: 2px solid #E0823D; }"
-        )
-
-    def keyPressEvent(self, event: QKeyEvent) -> None:
-        if event.key() == Qt.Key.Key_Escape:
-            self.finish(cancel=True)
-            return
-        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter) and (
-            event.modifiers() & Qt.KeyboardModifier.ControlModifier
-        ):
-            self.finish()
-            return
-        super().keyPressEvent(event)
-
-    def focusOutEvent(self, event) -> None:
-        super().focusOutEvent(event)
-        self.finish()
-
-    def finish(self, cancel: bool = False) -> None:
-        if self._done:
-            return
-        self._done = True
-        text = self.toPlainText()
-        self.hide()
-        self.deleteLater()
-        if not cancel:
-            self._on_commit(text)
-
-
 def font_family_for_qt(choice: te.FontChoice) -> tuple[str, bool, bool]:
     """Anzeige-Familie und Stil für die Vorschau im Editor."""
     name = choice.display
@@ -231,6 +172,40 @@ class EditToolsMixin:
         self._hover_block: tuple[int, tuple[float, float, float, float]] | None = None
         self._link_pending: ct.LinkInfo | None = None
         self.field_editor = None
+        self._tracked: list[tuple[object, int, QPointF, float]] = []
+
+    # ---- Offene Editoren folgen der Seite ------------------------------------------
+
+    def _track_editor(self, widget, page: int) -> None:
+        """Editor merken, damit er beim Scrollen und bei Grössenänderungen mitwandert."""
+        v = self.view
+        top_left = QPointF(v.page_rect(page).topLeft())
+        scroll = QPointF(v.horizontalScrollBar().value(), v.verticalScrollBar().value())
+        offset = QPointF(widget.pos()) + scroll - top_left
+        self._tracked = [t for t in self._tracked if isValid(t[0]) and t[0] is not widget]
+        self._tracked.append((widget, page, offset, v.zoom))
+
+    def cancel_editing(self) -> None:
+        """Alle offenen Editoren verwerfen (Dokument wird geschlossen)."""
+        for widget, *_ in self._tracked:
+            if isValid(widget) and not getattr(widget, "_done", False):
+                widget.finish(cancel=True)
+        self._tracked = []
+
+    def reposition_editors(self) -> None:
+        v = self.view
+        alive = []
+        for widget, page, offset, zoom in self._tracked:
+            if not isValid(widget) or getattr(widget, "_done", False):
+                continue
+            if abs(zoom - v.zoom) > 1e-6 or page >= v.page_count:
+                widget.finish()  # neuer Zoom: Text übernehmen statt falsch zu skalieren
+                continue
+            scroll = QPointF(v.horizontalScrollBar().value(), v.verticalScrollBar().value())
+            pos = QPointF(v.page_rect(page).topLeft()) + offset - scroll
+            widget.move(round(pos.x()), round(pos.y()))
+            alive.append((widget, page, offset, zoom))
+        self._tracked = alive
 
     # ---- Caches je Seite und Revision ---------------------------------------------
 
@@ -246,11 +221,19 @@ class EditToolsMixin:
         return val
 
     def page_blocks(self, page: int):
-        return self._cached(
-            "blocks",
-            page,
-            lambda pg: [(b, an.page_to_visual(pg, b.bbox)) for b in te.text_blocks(pg)],
-        )
+        """(Block, sichtbares Blockrechteck, sichtbare Zeilenrechtecke) je Textblock."""
+
+        def load(pg):
+            return [
+                (
+                    b,
+                    an.page_to_visual(pg, b.bbox),
+                    [an.page_to_visual(pg, _line_box(ln)) for ln in b.lines],
+                )
+                for b in te.text_blocks(pg)
+            ]
+
+        return self._cached("blocks", page, load)
 
     def page_field_rects(self, page: int):
         def load(pg):
@@ -272,7 +255,13 @@ class EditToolsMixin:
         return rect[0] - pad <= pt[0] <= rect[2] + pad and rect[1] - pad <= pt[1] <= rect[3] + pad
 
     def block_at_visual(self, page: int, pt):
-        hits = [(b, r) for b, r in self.page_blocks(page) if self._contains(r, pt, 2)]
+        """Textblock unter dem Punkt – nur wenn wirklich eine Textzeile getroffen ist, nicht
+        der leere Raum im Blockrechteck (z. B. ein Kästchen zwischen zwei Beschriftungen)."""
+        hits = [
+            (b, r)
+            for b, r, lines in self.page_blocks(page)
+            if any(self._contains(lr, pt, 2) for lr in lines)
+        ]
         if not hits:
             return None
         return min(hits, key=lambda h: (h[1][2] - h[1][0]) * (h[1][3] - h[1][1]))
@@ -328,6 +317,12 @@ class EditToolsMixin:
 
     def _edit_press(self, page: int, pt) -> None:
         tool = self.tool
+        if tool == "fill":
+            slot = self.slot_at(page, pt)
+            if slot is not None:
+                self._pressed = False
+                self.open_slot(slot)
+            return
         if tool in FIELD_TOOLS:
             hit = self.field_at_visual(page, pt)
             if hit is not None:
@@ -339,7 +334,16 @@ class EditToolsMixin:
     def _edit_release(self, page: int, start, cur, moved: bool) -> None:
         tool = self.tool
         frame = pymupdf.Rect(start, cur).normalize() if moved else None
-        if tool == "edittext":
+        if tool == "fill":
+            if frame is not None and (frame.width < 20 or frame.height < 6):
+                frame = None
+            if frame is None:
+                self._free_text_at(page, start)
+            else:
+                st = self.ctx.text
+                font = te.new_text_font(st.family, st.bold, st.italic)
+                self._edittext_new(page, start, frame, font, st.size, st.color)
+        elif tool == "edittext":
             self._edittext_click(page, start, frame)
         elif tool == "image":
             self._insert_image(page, start, frame)
@@ -379,6 +383,15 @@ class EditToolsMixin:
 
     def _hover_move(self, pos: QPointF) -> None:
         """Mauszeiger/Hervorhebung beim Überfahren (ohne gedrückte Taste)."""
+        if self.tool == "fill":
+            h = self.view.hit(pos)
+            shape = self._fill_hover(h[0], h[1:]) if h is not None else None
+            if h is None and self._hover_slot is not None:
+                self._hover_slot = None
+                self.view.viewport().update()
+            self.view.viewport().setCursor(shape or Qt.CursorShape.IBeamCursor)
+            self.view.viewport().setToolTip("")
+            return
         if self.tool not in ("select", "edittext"):
             return
         h = self.view.hit(pos)
@@ -396,7 +409,11 @@ class EditToolsMixin:
             else:
                 f = self.field_at_visual(page, (x, y))
                 ln = None if f else self.link_at_visual(page, (x, y))
-                if f is not None and f[0].kind not in ("button",):
+                area = None if f or ln else self._fill_hover(page, (x, y))
+                if area is not None:
+                    cursor = area
+                    tip = "Klicken zum Ausfüllen"
+                elif f is not None and f[0].kind not in ("button",):
                     cursor = Qt.CursorShape.PointingHandCursor
                     tip = f"{f[0].label}: {f[0].name}"
                 elif ln is not None:
@@ -412,9 +429,15 @@ class EditToolsMixin:
         True = Klick verbraucht."""
         f = self.field_at_visual(page, pt)
         if f is not None:
+            self._active_slot = None
             self._fill_field(f[0], f[1])
             return True
         self._link_pending = self.link_at_visual(page, pt)
+        if self._link_pending is None:
+            slot = self.slot_at(page, pt)
+            if slot is not None and slot.area is not None:
+                self.open_slot(slot)
+                return True
         return False
 
     def _select_release_extra(self, moved: bool) -> None:
@@ -441,30 +464,43 @@ class EditToolsMixin:
                 blk.color,
                 revision=self.session.revision,
             )
-            self._open_text_box(state, blk.text)
+            caret = None
+            ox, oy = blk.lines[0].origin
+            upright = abs(blk.angle) < 0.5 and self.view.view_rotation == 0
+            if upright and self._with_page(page, lambda pg: pg.rotation) == 0:
+                caret = (blk.lines[0].char_boxes[0][0] if blk.lines[0].char_boxes else ox, oy)
+            self._open_text_box(state, blk.text, caret=caret)
             return
         st = self.ctx.text
         font = te.new_text_font(st.family, st.bold, st.italic)
+        self._edittext_new(page, pt, frame, font, st.size, st.color)
+
+    def _edittext_new(self, page: int, pt, frame, font: te.FontChoice, size: float, color) -> None:
+        """Neuer Text. Ohne Rahmen ist der Klickpunkt die Schreibmarke: links der Textanfang,
+        senkrecht die Mitte der Grossbuchstaben. Mit Rahmen beginnt der Text oben links."""
+        asc = font.font.ascender
         if frame is not None:
             vis = (frame.x0, frame.y0, frame.x1, frame.y1)
             width = frame.width
+            top = frame.y0
         else:
-            vis = (pt[0], pt[1], pt[0] + max(160.0, st.size * 12), pt[1] + st.size * 1.6)
+            top = pt[1] - (asc - CAP_MID) * size
+            vis = (pt[0], top, pt[0] + max(160.0, size * 12), top + size * 1.3)
             width = None
         state = TextEditState(
             page,
             None,
-            (vis[0], vis[1]),
+            (vis[0], top),
             vis,
             font,
-            st.size,
-            st.color,
+            size,
+            color,
             width,
             revision=self.session.revision,
         )
-        self._open_text_box(state, "")
+        self._open_text_box(state, "", caret=(vis[0], top + asc * size))
 
-    def _open_text_box(self, state: TextEditState, initial: str) -> None:
+    def _open_text_box(self, state: TextEditState, initial: str, caret=None) -> None:
         self.finish_editing()
         v = self.view
         r = v.visual_rect_to_content(state.page, state.visual_rect)
@@ -482,10 +518,29 @@ class EditToolsMixin:
         self.text_box = box
         self._style_text_box()
         box.show()
+        if caret is not None:
+            self._align_caret(box, state.page, caret)
+        self._track_editor(box, state.page)
         box.setFocus()
         if initial and len(initial) < 60:
             box.selectAll()
         self.textEditChanged.emit(state)
+
+    def _align_caret(self, box: TextEditBox, page: int, baseline_visual) -> None:
+        """Editor so verschieben, dass seine erste Grundlinie und sein Textanfang genau dort
+        liegen, wo Blatt den Text ins PDF schreibt."""
+        v = self.view
+        box.ensurePolished()
+        target = v.visual_to_content(page, *baseline_visual)
+        target -= QPointF(v.horizontalScrollBar().value(), v.verticalScrollBar().value())
+        cur = box.textCursor()
+        cur.setPosition(0)
+        cr = box.cursorRect(cur)
+        origin = box.viewport().mapTo(box, cr.topLeft())
+        base_y = origin.y() + box.fontMetrics().ascent()
+        dx = target.x() - (box.x() + origin.x())
+        dy = target.y() - (box.y() + base_y)
+        box.move(round(box.x() + dx), round(box.y() + dy))
 
     def _style_text_box(self) -> None:
         st, box = self.text_edit, self.text_box
@@ -749,8 +804,24 @@ class EditToolsMixin:
         return r
 
     def _open_field_editor(self, f: forms.FieldInfo, vis) -> None:
+        """Editor genau über dem Formularfeld, in der Schriftgrösse des Felds."""
+        from blatt.ui.fill_tools import (
+            EDITOR_FONT,
+            FIELD_PAD_PT,
+            BoxLineEdit,
+            BoxTextEdit,
+            Slot,
+            accent_css,
+        )
+
         self.finish_editing()
         page, xref = f.page, f.xref
+        if (
+            self._active_slot is None
+            or self._active_slot.field is None
+            or (self._active_slot.field.xref != xref)
+        ):
+            self._active_slot = Slot(page, vis, field=f)
 
         def commit(text: str) -> None:
             self.field_editor = None
@@ -759,15 +830,38 @@ class EditToolsMixin:
             self.view.setFocus()
 
         r = self._vp_rect(page, vis)
+        scale = self.view.scale_px()
+        h_pt = (vis[3] - vis[1]) if f.multiline else min(vis[3] - vis[1], vis[2] - vis[0])
+        size = f.fontsize or (10.0 if f.multiline else max(6.0, min(12.0, h_pt * 0.62)))
+        px = size * scale
+        accent = self.view.theme.accent
         if f.multiline:
-            ed = FieldTextEdit(self.view.viewport(), commit)
+            ed = BoxTextEdit(self.view.viewport(), commit, self.fill_next)
+            ed.setStyleSheet(f"QPlainTextEdit#boxEditor {{ {accent_css(accent, px)} }}")
+            ed.document().setDocumentMargin(max(1.0, FIELD_PAD_PT * scale - 2))
             ed.setPlainText(f.value)
         else:
-            ed = FieldLineEdit(self.view.viewport(), commit)
+            ed = BoxLineEdit(self.view.viewport(), commit, self.fill_next)
+            spacing, pad = 0.0, max(0.0, FIELD_PAD_PT * scale - 2)
+            if f.comb:
+                from PySide6.QtGui import QFont, QFontMetricsF
+
+                ed.setMaxLength(f.comb)
+                font = QFont(EDITOR_FONT)
+                font.setPixelSize(max(6, round(px)))
+                cw = QFontMetricsF(font).horizontalAdvance("0")
+                cell = r.width() / f.comb
+                spacing, pad = max(0.0, cell - cw), max(0.0, (cell - cw) / 2 - 2)
+            ed.setStyleSheet(
+                f"QLineEdit#boxEditor {{ {accent_css(accent, px, spacing)}"
+                f" padding: 0 0 0 {pad:.1f}px; }}"
+            )
             ed.setText(f.value)
             ed.selectAll()
-        ed.setGeometry(r.adjusted(-2, -2, 2, 2).toRect())
+        extra = r.width() / f.comb if f.comb else 0
+        ed.setGeometry(r.adjusted(-1, -1, 1 + extra, 1).toRect())
         self.field_editor = ed
+        self._track_editor(ed, page)
         ed.show()
         ed.setFocus()
 
@@ -839,8 +933,8 @@ class EditToolsMixin:
         accent = QColor(v.theme.accent)
         visible = set(v.visible_pages())
         # Formularfelder hervorheben (wie in Formular-Programmen üblich)
-        fill = QColor(80, 140, 255, 38)
-        border = QColor(80, 140, 255, 120)
+        fill = QColor(80, 140, 255, 26)
+        border = QColor(80, 140, 255, 90)
         for page in sorted(visible):
             for f, r in self.page_field_rects(page):
                 rr = v.visual_rect_to_content(page, r)

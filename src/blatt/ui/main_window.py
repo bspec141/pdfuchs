@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import random
 from collections.abc import Callable
+from datetime import datetime
 from pathlib import Path
 
 from PySide6.QtCore import QSize, Qt, QTimer, QUrl
@@ -66,18 +68,51 @@ from blatt.ui.theme import Theme, apply_theme, get_theme
 from blatt.ui.tools import TOOLS, context_from_dict, context_to_dict
 from blatt.ui.updater import UpdateController, is_installed_build, launch_installer
 
+TIPS = [
+    "Tipp: Formular bekommen? Werkzeug „Ausfüllen“ (F), in ein Kästchen klicken, tippen – "
+    "Tab springt zum nächsten.",
+    "Tipp: Mit „Text bearbeiten“ (T) auf einen Absatz klicken und einfach drauflos ändern.",
+    "Tipp: Ctrl+K öffnet die Befehlspalette – Befehl antippen, Enter, fertig.",
+    "Tipp: Fotos ins Fenster ziehen – Blatt macht ein PDF daraus.",
+    "Tipp: Schwärzen entfernt Inhalte wirklich, nicht nur mit einem schwarzen Balken.",
+    "Tipp: Seiten in der Seitenleiste per Drag & Drop umsortieren.",
+    "Tipp: Gescanntes PDF? Ctrl+Shift+O macht den Text durchsuchbar.",
+    "Tipp: Ctrl+Z nimmt alles zurück – bis zum Schliessen des Dokuments.",
+]
+
+
+def greeting(hour: int | None = None) -> str:
+    """Kleine Begrüssung je nach Tageszeit."""
+    h = datetime.now().hour if hour is None else hour
+    if 5 <= h < 11:
+        return "Guten Morgen."
+    if 11 <= h < 14:
+        return "Mahlzeit."
+    if 14 <= h < 18:
+        return "Schönen Nachmittag."
+    if 18 <= h < 23:
+        return "Guten Abend."
+    return "Noch wach? Dann los."
+
 
 class StartPage(QWidget):
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
         self.setObjectName("startPage")
         self.logo = QLabel(alignment=Qt.AlignmentFlag.AlignCenter)
-        wordmark = QLabel(APP_NAME, objectName="wordmark", alignment=Qt.AlignmentFlag.AlignCenter)
+        self.greeting = QLabel(greeting(), objectName="greeting")
+        self.greeting.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.wordmark = QLabel(objectName="wordmark", alignment=Qt.AlignmentFlag.AlignCenter)
+        self.wordmark.setTextFormat(Qt.TextFormat.RichText)
         tagline = QLabel(
-            "Freier PDF-Editor – ohne Paywall, ohne Wasserzeichen, ohne Telemetrie",
+            "PDFs lesen, ausfüllen, bearbeiten. Frei – ohne Abo, ohne Wasserzeichen, "
+            "ohne Datensammelei.",
             objectName="tagline",
             alignment=Qt.AlignmentFlag.AlignCenter,
         )
+        self.tip = QLabel(random.choice(TIPS), objectName="tip")
+        self.tip.setWordWrap(True)
+        self.tip.setFixedWidth(540)
         self.open_button = QPushButton("PDF öffnen …")
         self.open_button.setObjectName("primaryButton")
         self.open_button.setDefault(True)
@@ -100,8 +135,9 @@ class StartPage(QWidget):
         center = QVBoxLayout()
         center.setAlignment(Qt.AlignmentFlag.AlignHCenter)
         center.addWidget(self.logo)
-        center.addSpacing(6)
-        center.addWidget(wordmark)
+        center.addSpacing(4)
+        center.addWidget(self.greeting)
+        center.addWidget(self.wordmark)
         center.addWidget(tagline)
         center.addSpacing(18)
         btn_row = QHBoxLayout()
@@ -113,6 +149,8 @@ class StartPage(QWidget):
         center.addSpacing(22)
         center.addWidget(self.recent_title, alignment=Qt.AlignmentFlag.AlignHCenter)
         center.addWidget(self.recent, alignment=Qt.AlignmentFlag.AlignHCenter)
+        center.addSpacing(18)
+        center.addWidget(self.tip, alignment=Qt.AlignmentFlag.AlignHCenter)
 
         layout = QVBoxLayout(self)
         layout.addStretch(2)
@@ -135,6 +173,12 @@ class StartPage(QWidget):
 
     def apply_theme(self, theme: Theme) -> None:
         self.logo.setPixmap(render_svg("logo", 96, theme.text, theme.accent))
+        # Markenzeichen: der rote Punkt hinter „Blatt“
+        self.wordmark.setText(f'{APP_NAME}<span style="color:{theme.accent}">.</span>')
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        self.greeting.setText(greeting())
 
 
 class MainWindow(SecurityActionsMixin, ConvertActionsMixin, QMainWindow):
@@ -172,7 +216,7 @@ class MainWindow(SecurityActionsMixin, ConvertActionsMixin, QMainWindow):
         self._build_toolbar()
         self.page_status = QLabel()
         self.statusBar().addPermanentWidget(self.page_status)
-        self.statusBar().showMessage("Bereit", 3000)
+        self.statusBar().showMessage("Bereit, wenn du es bist.", 4000)
 
         self._show_start_page()
         geometry = self.settings.window_geometry()
@@ -433,6 +477,7 @@ class MainWindow(SecurityActionsMixin, ConvertActionsMixin, QMainWindow):
             "highlight": "Ctrl+Shift+H",
             "note": "N",
             "edittext": "T",
+            "fill": "F",
             "textbox": "B",
             "image": "I",
             "ink": "P",
@@ -446,6 +491,7 @@ class MainWindow(SecurityActionsMixin, ConvertActionsMixin, QMainWindow):
         group = QActionGroup(self)
         group.setExclusive(True)
         tool_groups = {
+            "fill": "Formular",
             "edittext": "Bearbeiten",
             "image": "Bearbeiten",
             "link": "Bearbeiten",
@@ -551,6 +597,7 @@ class MainWindow(SecurityActionsMixin, ConvertActionsMixin, QMainWindow):
         m = bar.addMenu("&Dokument")
         m.addActions([self.act_header, self.act_numbers, self.act_bates, self.act_watermark])
         m.addSeparator()
+        m.addAction(self.tool_actions["fill"])
         fm = m.addMenu("&Formularfeld anlegen")
         for key in (
             "field_text",
@@ -630,7 +677,7 @@ class MainWindow(SecurityActionsMixin, ConvertActionsMixin, QMainWindow):
         tb.addWidget(self.zoom_box)
         tb.addAction(self.act_zoom_in)
         tb.addSeparator()
-        for key in ("select", "hand", "edittext", "highlight", "note", "textbox", "ink"):
+        for key in ("select", "hand", "fill", "edittext", "highlight", "note", "textbox", "ink"):
             tb.addAction(self.tool_actions[key])
         tb.addWidget(
             self._tool_menu_button("tool-shapes", "Formen", ["rect", "circle", "line", "arrow"])
@@ -912,6 +959,8 @@ class MainWindow(SecurityActionsMixin, ConvertActionsMixin, QMainWindow):
             )
         else:
             self._announce_signatures(tab)
+        tab.fillRequested.connect(lambda: self.set_tool("fill"))
+        tab.offer_fill()
         tab.view.setFocus()
         return tab
 
@@ -919,6 +968,7 @@ class MainWindow(SecurityActionsMixin, ConvertActionsMixin, QMainWindow):
 
     def _confirm_discard(self, tab: DocumentTab) -> bool:
         """True, wenn der Tab geschlossen werden darf."""
+        tab.tools.finish_editing()  # offenes Eingabefeld zählt als Änderung
         if not tab.session.dirty:
             return True
         self.tabs.setCurrentWidget(tab)

@@ -7,7 +7,9 @@ from dataclasses import dataclass
 from PySide6.QtGui import QColor, QPalette
 from PySide6.QtWidgets import QApplication
 
-ACCENT = "#E0823D"  # Kupfer – die Blatt-Akzentfarbe
+ACCENT = "#EF4155"  # Blatt-Rot – die Akzentfarbe
+ACCENT_LIGHT = "#D21F3C"  # etwas dunkler für das helle Theme (Kontrast auf Weiss)
+WARNING = "#F5A524"  # Fehler/Warnungen in Bernstein, damit sie sich vom Akzent abheben
 
 
 @dataclass(frozen=True)
@@ -23,34 +25,37 @@ class Theme:
     accent_hover: str
     accent_text: str  # Text auf Akzentfläche
     canvas: str  # Hintergrund hinter den Seiten
+    accent_soft: str  # zarte Akzentfläche (Hover in Listen, Hinweise)
 
 
 DARK = Theme(
     name="dark",
-    bg="#141518",
-    surface="#1C1D21",
-    raised="#272830",
-    border="#2F3038",
-    text="#ECE8E1",
-    muted="#8F8B84",
+    bg="#131214",
+    surface="#1B191C",
+    raised="#262327",
+    border="#322E33",
+    text="#F2EEEE",
+    muted="#9B9396",
     accent=ACCENT,
-    accent_hover="#F0965A",
-    accent_text="#1A1208",
-    canvas="#0F1012",
+    accent_hover="#FF5A6C",
+    accent_text="#FFFFFF",
+    canvas="#0D0C0E",
+    accent_soft="#3A1E24",
 )
 
 LIGHT = Theme(
     name="light",
-    bg="#F3EFE8",
-    surface="#FBF9F5",
-    raised="#ECE6DC",
-    border="#DDD5C8",
-    text="#1F1D1A",
-    muted="#7A746A",
-    accent="#C8682A",
-    accent_hover="#B35A20",
+    bg="#F6F3F2",
+    surface="#FFFFFF",
+    raised="#F0EBEA",
+    border="#E4DDDC",
+    text="#1D1819",
+    muted="#7D7174",
+    accent=ACCENT_LIGHT,
+    accent_hover="#B3182F",
     accent_text="#FFFFFF",
-    canvas="#E4DED3",
+    canvas="#E9E4E3",
+    accent_soft="#FBE3E6",
 )
 
 THEMES = {DARK.name: DARK, LIGHT.name: LIGHT}
@@ -112,8 +117,23 @@ QTabBar::tab:selected {{
 QTabBar::tab:hover:!selected {{ background: {t.raised}; color: {t.text}; }}
 
 QWidget#startPage {{ background: {t.canvas}; }}
-QLabel#wordmark {{ font-size: 30pt; font-weight: 600; letter-spacing: 1px; }}
+QLabel#wordmark {{
+    font-family: "Segoe UI Variable Display", "Segoe UI", sans-serif;
+    font-size: 34pt; font-weight: 700; letter-spacing: -0.5px;
+}}
+QLabel#greeting {{ color: {t.muted}; font-size: 12pt; }}
 QLabel#tagline {{ color: {t.muted}; font-size: 11pt; }}
+QLabel#tip {{
+    color: {t.muted}; background: {t.surface}; border: 1px solid {t.border};
+    border-left: 3px solid {t.accent}; border-radius: 6px; padding: 8px 12px;
+}}
+QWidget#infoBar {{
+    background: {t.accent_soft}; border-bottom: 1px solid {t.border};
+}}
+QWidget#infoBar QLabel {{ color: {t.text}; }}
+QWidget#infoBar QPushButton {{ padding: 4px 14px; }}
+QWidget#infoBar QToolButton {{ border: none; border-radius: 6px; padding: 3px; }}
+QWidget#infoBar QToolButton:hover {{ background: {t.raised}; }}
 QLabel#version {{ color: {t.muted}; font-size: 9pt; }}
 
 QPushButton {{
@@ -155,7 +175,7 @@ QListWidget#recentList {{
     background: transparent; border: none; outline: none;
 }}
 QListWidget#recentList::item {{ padding: 6px 10px; border-radius: 6px; color: {t.text}; }}
-QListWidget#recentList::item:hover {{ background: {t.raised}; }}
+QListWidget#recentList::item:hover {{ background: {t.accent_soft}; }}
 QListWidget#recentList::item:selected {{ background: {t.raised}; color: {t.text}; }}
 
 QSplitter::handle {{ background: {t.border}; }}
@@ -171,7 +191,7 @@ QTreeWidget#outline::item:hover {{ background: {t.raised}; }}
 QTreeWidget#outline::item:selected {{ background: {t.accent}; color: {t.accent_text}; }}
 QLabel#emptyHint, QLabel#hint {{ color: {t.muted}; padding: 6px; }}
 QLabel#panelHint {{ color: {t.muted}; }}
-QLabel#errorText {{ color: #E5484D; }}
+QLabel#errorText {{ color: {WARNING}; }}
 QWidget#properties {{ background: {t.surface}; }}
 QLabel#panelTitle {{ font-weight: 600; font-size: 11pt; }}
 QLabel#propName {{ color: {t.muted}; }}

@@ -5,8 +5,18 @@ from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path
 
-from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QSplitter, QStackedWidget, QTabWidget, QVBoxLayout, QWidget
+from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtWidgets import (
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QSplitter,
+    QStackedWidget,
+    QTabWidget,
+    QToolButton,
+    QVBoxLayout,
+    QWidget,
+)
 
 from blatt.core import annotations as an
 from blatt.core import pages as page_ops
@@ -21,8 +31,44 @@ from blatt.ui.thumbnails import ThumbnailPanel
 from blatt.ui.tools import ToolContext, ToolController
 
 
+class InfoBar(QWidget):
+    """Schmaler Hinweis über der Seite, z. B. „Formular erkannt – Ausfüllen“."""
+
+    accepted = Signal()
+
+    def __init__(self, parent=None) -> None:
+        super().__init__(parent)
+        self.setObjectName("infoBar")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.label = QLabel()
+        self.label.setWordWrap(True)
+        self.button = QPushButton()
+        self.button.setDefault(True)
+        self.button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.button.clicked.connect(self._accept)
+        self.close_btn = QToolButton()
+        self.close_btn.setToolTip("Hinweis schliessen")
+        self.close_btn.clicked.connect(self.hide)
+        lay = QHBoxLayout(self)
+        lay.setContentsMargins(14, 7, 8, 7)
+        lay.addWidget(self.label, 1)
+        lay.addWidget(self.button)
+        lay.addWidget(self.close_btn)
+        self.hide()
+
+    def show_message(self, text: str, button: str) -> None:
+        self.label.setText(text)
+        self.button.setText(button)
+        self.show()
+
+    def _accept(self) -> None:
+        self.hide()
+        self.accepted.emit()
+
+
 class DocumentTab(QWidget):
     stateChanged = Signal()  # Titel, Dirty-Flag, Undo/Redo, Seitenzahl
+    fillRequested = Signal()  # Hinweis „Formular erkannt“ angenommen
     currentPageChanged = Signal(int)
     zoomChanged = Signal(float)
     insertFilesRequested = Signal(list, int)
@@ -36,6 +82,7 @@ class DocumentTab(QWidget):
     ) -> None:
         super().__init__(parent)
         self.session = session
+        self._closed = False
         self.theme = theme
         self.context = context or ToolContext()
 
@@ -73,6 +120,9 @@ class DocumentTab(QWidget):
         cl = QVBoxLayout(center)
         cl.setContentsMargins(0, 0, 0, 0)
         cl.setSpacing(0)
+        self.info_bar = InfoBar()
+        self.info_bar.accepted.connect(self.fillRequested)
+        cl.addWidget(self.info_bar)
         cl.addWidget(self.search)
         cl.addWidget(self.view, 1)
 
@@ -99,8 +149,18 @@ class DocumentTab(QWidget):
         self.comments.activated.connect(self._comment_activated)
         self.comments.deleteRequested.connect(self._comment_delete)
         self.tools.toolChanged.connect(lambda _t: self._update_right())
+        self.tools.toolChanged.connect(
+            lambda t: t == "fill" and self.info_bar.isVisible() and self.info_bar.hide()
+        )
         self.tools.selectionChanged.connect(lambda _i: self._update_right())
-        self.view.zoomChanged.connect(lambda _z: self.tools.finish_editing())
+        # Offene Editoren wandern beim Scrollen/Umbrechen mit, beim Zoomen werden sie übernommen
+        self.view.layoutChanged.connect(self.tools.reposition_editors)
+        self.view.horizontalScrollBar().valueChanged.connect(
+            lambda _v: self.tools.reposition_editors()
+        )
+        self.view.verticalScrollBar().valueChanged.connect(
+            lambda _v: self.tools.reposition_editors()
+        )
         self.set_theme(theme)
 
     # ---- Zustand --------------------------------------------------------------
@@ -117,6 +177,30 @@ class DocumentTab(QWidget):
         """Ausgewählte Thumbnails, sonst die aktuelle Seite."""
         sel = self.thumbs.selected_pages()
         return sel or [self.view.current_page]
+
+    def offer_fill(self) -> None:
+        """Formular oder ausfüllbare Kästchen erkannt? Dann das Ausfüllen anbieten."""
+        QTimer.singleShot(120, self, self._offer_fill_now)
+
+    def _offer_fill_now(self) -> None:
+        if self._closed or self.session.doc.is_closed or self.tools.tool == "fill":
+            return
+        with self.session.lock:
+            has_fields = self.session.doc.is_form_pdf
+        if has_fields:
+            self.info_bar.show_message(
+                "Dieses PDF ist ein Formular. Klick in ein Feld und schreib los – "
+                "Tab oder Enter springt zum nächsten.",
+                "Ausfüllen",
+            )
+            return
+        n = self.tools.count_fill_areas(3)
+        if n >= 2:
+            self.info_bar.show_message(
+                f"Blatt hat {n} Stellen zum Ausfüllen erkannt. Klick einfach hinein – "
+                "Tab oder Enter springt zum nächsten Feld.",
+                "Ausfüllen",
+            )
 
     def _on_page_changed(self, page: int) -> None:
         self.thumbs.set_current_page(page)
@@ -244,8 +328,11 @@ class DocumentTab(QWidget):
         self.sidebar.setTabIcon(0, icon("pages", theme.text))
         self.sidebar.setTabIcon(1, icon("bookmark", theme.text))
         self.sidebar.setTabIcon(2, icon("comment", theme.text))
+        self.info_bar.close_btn.setIcon(icon("close", theme.muted))
 
     def shutdown(self) -> None:
+        self._closed = True
+        self.tools.cancel_editing()
         self.search.shutdown()
         self.view.shutdown()
         self.thumbs.shutdown()

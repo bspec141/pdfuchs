@@ -7,12 +7,27 @@
 <details>
 <summary>Weitere Screenshots</summary>
 
+![Formular ausfüllen: Blatt erkennt die Kästchen selbst](docs/screenshots/fill-dark.png)
 ![Text direkt im PDF bearbeiten](docs/screenshots/edit-text-dark.png)
 ![Helles Theme](docs/screenshots/document-light.png)
 ![Volltextsuche](docs/screenshots/search-dark.png)
 ![Startseite](docs/screenshots/start-dark.png)
 
 </details>
+
+## Neu in 1.1
+
+- **Ausfüllen (F):** Blatt erkennt in normalen, „flachen“ PDFs selbst, wo etwas hingehört –
+  Kästchen, Schreiblinien, Unterstrich-Reihen (`____`), Tabellenzellen, hinterlegte Felder,
+  Ankreuzfelder und Zeichenkästchen (z. B. fürs Geburtsdatum). Hineinklicken, tippen,
+  Tab/Enter springt weiter. Die Werte werden als echte Formularfelder gespeichert, passend
+  zentriert und in passender Grösse. Beim Öffnen eines Formulars bietet Blatt das an.
+- **Text genau dort, wo du klickst:** neuer Text beginnt exakt an der Klickstelle; ein Klick in
+  ein leeres Kästchen öffnet nicht mehr versehentlich den Absatz daneben.
+- **Neues Design:** Blatt-Rot als Akzent, aufgeräumter, mit Begrüssung und Tipps auf der
+  Startseite.
+- Korrigiert: Bei Textfeld-Kommentaren wurden die Punkte von Ä, Ö, Ü abgeschnitten; offene
+  Eingaben gingen beim Scrollen oder Ändern der Fenstergrösse verloren.
 
 ## Stand
 
@@ -65,6 +80,8 @@ Blatt wird in Phasen gebaut. Die Liste zeigt, was bereits funktioniert (✅) und
 
 ## Bedienung in Kürze
 
+- **Formular ausfüllen:** Werkzeug „Ausfüllen“ (Taste **F**), in ein Kästchen klicken, tippen,
+  **Tab** oder **Enter** zum nächsten Feld, **Leertaste** kreuzt an.
 - **Text ändern:** Werkzeug „Text bearbeiten“ (Taste **T**), auf einen Absatz klicken, tippen,
   daneben klicken oder Ctrl+Enter. **Neuer Text:** mit demselben Werkzeug auf eine freie Stelle
   klicken.
@@ -122,7 +139,7 @@ in PyMuPDF eingebaute Tesseract-Engine; die Sprachdaten `deu.traineddata` und `e
 
 ```powershell
 .\.venv\Scripts\pyinstaller packaging/blatt.spec --noconfirm
-iscc /DAppVersion=1.0.0 packaging\installer.iss
+iscc /DAppVersion=1.1.0 packaging\installer.iss
 .\dist\Blatt\Blatt.exe --selftest selftest.txt   # prüft OCR, Signatur usw. im Bundle
 ```
 

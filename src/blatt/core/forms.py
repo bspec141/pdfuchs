@@ -38,6 +38,7 @@ FF_READONLY = 1
 FF_MULTILINE = 1 << 12
 FF_NO_TOGGLE_OFF = 1 << 14
 FF_RADIO = 1 << 15
+FF_COMB = 1 << 24
 
 
 @dataclass
@@ -53,6 +54,8 @@ class FieldInfo:
     readonly: bool = False
     multiline: bool = False
     signed: bool = False
+    fontsize: float = 0.0  # 0 = automatisch
+    comb: int = 0  # Zeichenkästchen (Kamm): Anzahl, sonst 0
 
     @property
     def label(self) -> str:
@@ -91,6 +94,8 @@ def _info(page: pymupdf.Page, w: pymupdf.Widget) -> FieldInfo:
         readonly=bool(flags & FF_READONLY),
         multiline=bool(flags & FF_MULTILINE),
         signed=signed,
+        fontsize=float(w.text_fontsize or 0),
+        comb=int(w.text_maxlen or 0) if flags & FF_COMB else 0,
     )
 
 

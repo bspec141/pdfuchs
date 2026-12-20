@@ -92,6 +92,27 @@ def main() -> None:
         tab.tools.text_box.finish(cancel=True)
     win.set_tool("select")
 
+    # Formular ausfüllen: erkannte Kästchen, Editor genau im Feld
+    form = work / "Anmeldung.pdf"
+    shutil.copy(ROOT / "tests" / "fixtures" / "fill_form.pdf", form)
+    (ftab,) = win.open_paths([form])
+    ftab.view.set_zoom(1.25)
+    settle(app, 0.6)
+    win.set_tool("fill")
+    ctl = ftab.tools
+    for slot, value in zip(ctl.page_slots(0), ["Muster", "Anna", "Bahnhofstrasse 12"], strict=False):
+        ctl.open_slot(slot)
+        ctl.field_editor.setText(value)
+        ctl.field_editor.finish()
+        settle(app, 0.2)
+    ctl.open_slot(ctl.slot_at(0, (300, 236)))
+    ctl.field_editor.setText("anna@example.ch")
+    ftab.view.go_to_page(0)
+    settle(app, 1.0)
+    win.grab().save(str(OUT / "fill-dark.png"))
+    ctl.field_editor.finish(cancel=True)
+    win.set_tool("select")
+
     # Volltextsuche im grossen Dokument
     win.open_paths([ROOT / "tests" / "fixtures" / "large.pdf"])
     big = win.current_tab()

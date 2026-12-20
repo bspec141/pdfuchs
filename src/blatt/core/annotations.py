@@ -8,6 +8,7 @@ mit :func:`visual_to_page` und :func:`page_to_visual` um.
 from __future__ import annotations
 
 import math
+import re
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass, field
@@ -20,6 +21,42 @@ from blatt.core.errors import BlattError
 Point = tuple[float, float]
 Rect = tuple[float, float, float, float]
 Color = tuple[float, float, float]
+
+
+# ---- Darstellung --------------------------------------------------------------------
+
+_FIRST_TD = re.compile(rb"(BT\s+(?:[^\n]*\n)*?)(-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?) Td")
+
+
+def fix_freetext_appearance(annot: pymupdf.Annot) -> None:
+    """MuPDF setzt die erste Zeile eines Textfelds so hoch, dass die Punkte von Ä, Ö und Ü
+    am oberen Rand abgeschnitten werden. Den Text etwas nach unten rücken."""
+    if annot.type[1] != "FreeText":
+        return
+    doc = annot.get_parent().parent
+    kind, ref = doc.xref_get_key(annot.xref, "AP/N")
+    if kind != "xref":
+        return
+    ap = int(ref.split()[0])
+    stream = doc.xref_stream(ap)
+    if stream is None:
+        return
+    shift = 0.18 * _freetext_fontsize(annot) + 0.8
+
+    def move(m: re.Match) -> bytes:
+        y = float(m.group(3)) - shift
+        return m.group(1) + m.group(2) + b" " + f"{y:.2f}".encode() + b" Td"
+
+    fixed, n = _FIRST_TD.subn(move, stream, count=1)
+    if n:
+        doc.update_stream(ap, fixed)
+
+
+def _update(annot: pymupdf.Annot, **kwargs) -> None:
+    """annot.update() plus Korrektur der Textfeld-Darstellung."""
+    annot.update(**kwargs)
+    fix_freetext_appearance(annot)
+
 
 TYPE_NAMES = {
     "Highlight": "Hervorhebung",
@@ -197,7 +234,7 @@ def _finish(
     if subject:
         info["subject"] = subject
     annot.set_info(**info)
-    annot.update()
+    _update(annot)
     return annot.xref
 
 
@@ -234,7 +271,7 @@ def add_textbox(page: pymupdf.Page, rect: Rect, text: str, style: Style) -> int:
         opacity=style.opacity,
     )
     annot.set_info(title=style.author, content=text)
-    annot.update(fontsize=style.fontsize, text_color=style.color, fill_color=style.fill)
+    _update(annot, fontsize=style.fontsize, text_color=style.color, fill_color=style.fill)
     return annot.xref
 
 
@@ -284,7 +321,7 @@ def add_stamp_image(
     if style.opacity < 1:
         annot.set_opacity(style.opacity)
     annot.set_info(title=style.author, content=name, subject="Stempel")
-    annot.update()
+    _update(annot)
     return annot.xref
 
 
@@ -408,7 +445,7 @@ def _label(page: pymupdf.Page, at: Point, text: str, style: Style, group: str) -
         border_width=0,
     )
     annot.set_info(title=style.author, content=text, subject=group)
-    annot.update()
+    _update(annot)
     return annot.xref
 
 
@@ -559,7 +596,7 @@ def set_content(page: pymupdf.Page, xref: int, text: str) -> int:
         style.fontsize = fontsize
         style.fill = tuple(fill[:3]) if fill else None
         return add_textbox(page, _rect(rect), text, style)
-    a.update()
+    _update(a)
     return xref
 
 
@@ -587,7 +624,7 @@ def set_style(
         kind = a.type[1]
         if color is not None:
             if kind == "FreeText":
-                a.update(text_color=color)
+                _update(a, text_color=color)
             elif kind != "Stamp":
                 a.set_colors(stroke=color)
                 fill = (a.colors or {}).get("fill")
@@ -597,7 +634,7 @@ def set_style(
             a.set_opacity(max(0.05, min(1.0, opacity)))
         if width is not None and kind not in TEXT_MARKUP | {"Text", "Stamp"} and x == xref:
             a.set_border(width=max(0.0, width))
-        a.update()
+        _update(a)
 
 
 def move_annotation(page: pymupdf.Page, xref: int, dx: float, dy: float) -> int:
@@ -614,7 +651,7 @@ def move_annotation(page: pymupdf.Page, xref: int, dx: float, dy: float) -> int:
                 first = new
         else:
             a.set_rect(pymupdf.Rect(a.rect) + (dx, dy, dx, dy))
-            a.update()
+            _update(a)
     return first
 
 
@@ -651,7 +688,7 @@ def _recreate_shifted(page: pymupdf.Page, a: pymupdf.Annot, dx: float, dy: float
         content=info.get("content", ""),
         subject=info.get("subject", ""),
     )
-    new.update()
+    _update(new)
     return new.xref
 
 

@@ -40,6 +40,7 @@ from PySide6.QtWidgets import (
 from blatt.core import annotations as an
 from blatt.core.session import DocumentSession
 from blatt.ui.settings import config_dir
+from blatt.ui.theme import ACCENT
 from blatt.ui.tools import TOOLS, StampChoice, ToolContext, ToolController
 
 SWATCHES = ["#FFD91A", "#7ED957", "#4FC3F7", "#F48FB1", "#E53935", "#1E88E5", "#43A047", "#111111"]
@@ -72,7 +73,7 @@ class StyleEditor(QWidget):
             b.setStyleSheet(
                 f"QToolButton {{ background: {hexcol}; border-radius: 12px;"
                 " border: 2px solid rgba(128,128,128,90); }"
-                "QToolButton:hover { border-color: #E0823D; }"
+                f"QToolButton:hover {{ border-color: {ACCENT}; }}"
             )
             b.clicked.connect(lambda _c=False, h=hexcol: self.colorChosen.emit(_to_rgb(QColor(h))))
             grid.addWidget(b, 0, i)
@@ -135,7 +136,7 @@ class StyleEditor(QWidget):
     ) -> None:
         hexcol = QColor.fromRgbF(*color).name() if color else "transparent"
         self.current.setStyleSheet(
-            f"background: {hexcol}; border-radius: 12px; border: 2px solid #E0823D;"
+            f"background: {hexcol}; border-radius: 12px; border: 2px solid {ACCENT};"
         )
         for w in (self.opacity, self.width, self.fontsize):
             w.blockSignals(True)
@@ -293,7 +294,7 @@ class TextToolPanel(QWidget):
         self._block(False)
         self.current.setStyleSheet(
             f"background: {QColor.fromRgbF(*color).name()};"
-            " border-radius: 10px; border: 2px solid #E0823D;"
+            f" border-radius: 10px; border: 2px solid {ACCENT};"
         )
         editing = st is not None
         self.commit_btn.setVisible(editing)
@@ -420,8 +421,8 @@ class AnnotationPanel(QWidget):
         self.ctl = controller
         self.ctx = context
         self.title = QLabel(objectName="panelTitle")
-        self.subtitle = QLabel(objectName="hint")
-        self.subtitle.setWordWrap(True)
+        self.subtitle = WrapLabel()
+        self.subtitle.setObjectName("panelHint")
         self.style_editor = StyleEditor()
         self.style_editor.colorChosen.connect(self._color)
         self.style_editor.opacityChosen.connect(self._opacity)
@@ -573,7 +574,7 @@ class AnnotationPanel(QWidget):
                 self.field_panel.show_field(f)
                 self.field_panel.show()
             return
-        if tool in ("image", "link", "redact", "sign"):
+        if tool in ("fill", "image", "link", "redact", "sign"):
             return
         if tool == "stamp":
             self._fill_stamps()
@@ -739,6 +740,14 @@ def _hint(tool: str) -> str:
         "distance": "Strecke ziehen. Massstab unten einstellen.",
         "area": "Eckpunkte anklicken, Doppelklick oder Enter schliesst die Fläche.",
         "edittext": "Text direkt im PDF ändern oder neu schreiben.",
+        "fill": "Blatt erkennt Kästchen, Linien, Tabellenzellen und Ankreuzfelder. Einfach "
+        "hineinklicken und tippen.\n\n"
+        "• Tab oder Enter: nächstes Feld, Shift+Tab: zurück\n"
+        "• Leertaste oder Klick: ankreuzen\n"
+        "• Klick auf eine freie Stelle: Text genau dort schreiben\n"
+        "• Esc: Eingabe verwerfen\n\n"
+        "Die Werte werden als echte Formularfelder gespeichert und lassen sich jederzeit "
+        "ändern – auch in anderen PDF-Programmen.",
         "image": "Rahmen ziehen oder klicken, dann Bild wählen. Rechtsklick auf ein Bild: "
         "ersetzen oder löschen.",
         "link": "Rahmen um den Linkbereich ziehen. Links öffnen: mit dem Auswahl-Werkzeug "

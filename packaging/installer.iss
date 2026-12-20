@@ -1,5 +1,5 @@
 ; Inno-Setup-Skript für Blatt.
-; Aufruf: iscc /DAppVersion=1.0.0 packaging\installer.iss
+; Aufruf: iscc /DAppVersion=1.1.0 packaging\installer.iss
 #ifndef AppVersion
   #define AppVersion "0.0.0"
 #endif

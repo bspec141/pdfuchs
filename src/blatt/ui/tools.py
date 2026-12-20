@@ -17,10 +17,13 @@ from PySide6.QtWidgets import QApplication, QInputDialog, QPlainTextEdit
 from blatt.core import annotations as an
 from blatt.core.errors import BlattError
 from blatt.ui.edit_tools import EDIT_TOOLS, FIELD_TOOLS, EditToolsMixin
+from blatt.ui.fill_tools import FillToolsMixin
+from blatt.ui.theme import ACCENT
 
 TOOLS = {
     "select": "Auswählen",
     "hand": "Hand",
+    "fill": "Ausfüllen",
     "edittext": "Text bearbeiten",
     "highlight": "Hervorheben",
     "underline": "Unterstreichen",
@@ -138,7 +141,7 @@ class InlineEditor(QPlainTextEdit):
         # Schriftgrösse im Stylesheet: das App-Stylesheet würde setFont überschreiben
         self.setStyleSheet(
             "QPlainTextEdit#inlineEditor { background: rgba(255,255,255,235);"
-            " color: #111; border: 2px dashed #E0823D; padding: 2px;"
+            f" color: #111; border: 2px dashed {ACCENT}; padding: 2px;"
             f" font-size: {max(8, round(font_px))}px; }}"
         )
         self._done = False
@@ -171,7 +174,7 @@ class InlineEditor(QPlainTextEdit):
         self.deleteLater()
 
 
-class ToolController(EditToolsMixin, QObject):
+class ToolController(FillToolsMixin, EditToolsMixin, QObject):
     selectionChanged = Signal(object)  # an.AnnotInfo | None
     textSelectionChanged = Signal(str)
     toolChanged = Signal(str)
@@ -199,6 +202,7 @@ class ToolController(EditToolsMixin, QObject):
         self._text_visual: list[tuple[float, float, float, float]] = []
         self.editor: InlineEditor | None = None
         self._init_edit_tools()
+        self._init_fill_tools()
         self.view.viewport().setMouseTracking(True)
 
     # ---- Zustand --------------------------------------------------------------
@@ -218,6 +222,8 @@ class ToolController(EditToolsMixin, QObject):
         self.finish_editing()
         self._reset_drag()
         self._hover_block = None
+        self._hover_slot = None
+        self._active_slot = None
         if tool not in FIELD_TOOLS:
             self.clear_field_selection()
         if tool != "select":
@@ -233,7 +239,7 @@ class ToolController(EditToolsMixin, QObject):
     def cursor(self) -> Qt.CursorShape:
         if self.tool == "select":
             return Qt.CursorShape.ArrowCursor
-        if self.tool in MARKUP_KIND or self.tool == "edittext":
+        if self.tool in MARKUP_KIND or self.tool in ("edittext", "fill"):
             return Qt.CursorShape.IBeamCursor
         return Qt.CursorShape.CrossCursor
 
@@ -448,6 +454,8 @@ class ToolController(EditToolsMixin, QObject):
 
     def key(self, event: QKeyEvent) -> bool:
         k = event.key()
+        if self.tool == "fill" and self.fill_key(event):
+            return True
         if k == Qt.Key.Key_Escape:
             if self._points:
                 self._reset_drag()
@@ -598,6 +606,8 @@ class ToolController(EditToolsMixin, QObject):
         editor.setGeometry(r.toRect())
         editor.setPlainText(initial)
         self.editor = editor
+        editor.finish = editor._finish
+        self._track_editor(editor, page)
 
         def commit(text: str) -> None:
             self.editor = None
@@ -691,6 +701,7 @@ class ToolController(EditToolsMixin, QObject):
 
     def paint_overlay(self, p: QPainter) -> None:
         self.paint_edit_overlay(p)
+        self.paint_fill_overlay(p)
         v = self.view
         accent = QColor(v.theme.accent)
         if self._text_visual and 0 <= self.text_page < v.page_count:

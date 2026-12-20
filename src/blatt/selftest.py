@@ -2,7 +2,8 @@
 
 Prüft ohne Oberfläche, ob alle Bausteine im Installer-Bundle funktionieren: Rendern,
 Text bearbeiten, OCR mit den mitgelieferten Sprachdaten, Signieren/Prüfen (pyHanko),
-Verschlüsselung, Komprimieren, TIFF und Vergleich. Wird im Release-Workflow ausgeführt.
+Verschlüsselung, Komprimieren, TIFF, Vergleich und Formular-Erkennung.
+Wird im Release-Workflow ausgeführt.
 """
 
 from __future__ import annotations
@@ -133,6 +134,24 @@ def _check_convert(log, tmp: Path) -> None:
     log("TIFF, Komprimieren und Vergleich ok")
 
 
+def _check_fill(log) -> None:
+    import pymupdf
+
+    from blatt.core import fill
+
+    doc = pymupdf.open()
+    page = doc.new_page()
+    page.insert_text((60, 114), "Name:", fontsize=10)
+    page.draw_rect((160, 100, 500, 120), width=0.8)
+    page.draw_rect((160, 140, 171, 151), width=0.8)
+    areas = fill.detect_fill_areas(page)
+    assert sorted(a.kind for a in areas) == ["checkbox", "text"], areas
+    text = next(a for a in areas if a.kind == "text")
+    fill.fill_text(page, text, "Änne Müller")
+    assert "Änne Müller" in page.get_text()
+    log("Formular-Erkennung und Ausfüllen ok")
+
+
 def run(target: Path) -> int:
     lines: list[str] = []
     ok = True
@@ -152,6 +171,7 @@ def run(target: Path) -> int:
             lambda lg: _check_signing(lg, tmp),
             _check_encryption,
             lambda lg: _check_convert(lg, tmp),
+            _check_fill,
         ):
             try:
                 check(log)

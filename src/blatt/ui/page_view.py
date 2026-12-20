@@ -442,6 +442,13 @@ class PageView(QAbstractScrollArea):
             return
         super().wheelEvent(event)
 
+    def focusNextPrevChild(self, next: bool) -> bool:
+        # Tab/Shift+Tab gehören im Ausfüll-Modus dem Werkzeug (nächstes Feld)
+        h = self.tool_handler
+        if h is not None and getattr(h, "tool", "") == "fill" and h._active_slot is not None:
+            return False
+        return super().focusNextPrevChild(next)
+
     def keyPressEvent(self, event: QKeyEvent) -> None:
         key = event.key()
         if self.tool_handler is not None and self.tool_handler.key(event):

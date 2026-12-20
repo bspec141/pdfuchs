@@ -155,6 +155,61 @@ def compare_pdf(lines: list[str], second_page: str) -> bytes:
     return data
 
 
+def fill_form_pdf() -> bytes:
+    """Flaches Formular ohne Formularfelder: Kästchen, Linien, Tabelle aus Einzellinien,
+    hinterlegte Felder, Ankreuz- und Zeichenkästchen. Seite 2 ist um 90° gedreht."""
+    doc = pymupdf.open()
+    p = doc.new_page()
+    p.insert_text((60, 60), "Anmeldung Sportverein", fontsize=16, fontname="hebo")
+    y = 100
+    for label in ["Name:", "Vorname:", "Strasse, Nr.:"]:
+        p.insert_text((60, y + 14), label, fontsize=10)
+        p.draw_rect((160, y, 500, y + 20), color=(0, 0, 0), width=0.8)
+        y += 32
+    # Telefon mit Unterstrichen, E-Mail mit Linie
+    p.insert_text((60, 210), "Telefon: ______________________________", fontsize=10)
+    p.insert_text((60, 240), "E-Mail", fontsize=10)
+    p.draw_line((160, 242), (500, 242), width=0.6)
+    # Ankreuzfelder
+    p.insert_text((60, 272), "Mitglied:", fontsize=10)
+    for i, label in enumerate(["Ja", "Nein"]):
+        x = 160 + i * 80
+        p.draw_rect((x, 262, x + 11, 273), width=0.8)
+        p.insert_text((x + 16, 272), label, fontsize=10)
+    # Zeichenkästchen für das Geburtsdatum
+    p.insert_text((60, 304), "Geburtsdatum:", fontsize=10)
+    for i in range(8):
+        p.draw_rect((160 + i * 16, 290, 176 + i * 16, 310), width=0.8)
+    # Tabelle aus einzelnen Linien (so erzeugen sie viele Programme)
+    top, rows, cols = 330, 4, [60, 300, 400, 500]
+    for r in range(rows + 1):
+        p.draw_line((cols[0], top + r * 20), (cols[-1], top + r * 20), width=0.6)
+    for x in cols:
+        p.draw_line((x, top), (x, top + rows * 20), width=0.6)
+    for x, head in zip(cols, ["Kurs", "Tag", "Preis"], strict=False):
+        p.insert_text((x + 4, top + 14), head, fontsize=10)
+    # Zelle mit Beschriftung oben, darunter Platz
+    p.draw_rect((60, 430, 500, 480), width=0.8)
+    p.insert_text((64, 440), "Bemerkungen", fontsize=7)
+    # Hinterlegtes Feld ohne Rahmen
+    p.insert_text((60, 512), "Mitgliedsnummer:", fontsize=10)
+    p.draw_rect((160, 498, 300, 516), color=None, fill=(0.9, 0.93, 1.0))
+    # Farbige Grafik (kein Feld) und Kopfzeilen-Strich (kein Feld)
+    p.draw_rect((420, 40, 500, 70), color=(0, 0, 0), fill=(0.85, 0.1, 0.1))
+    p.draw_line((60, 80), (535, 80), width=0.5)
+    # Unterschriftslinie mit Beschriftung darunter
+    p.draw_line((60, 600), (260, 600), width=0.6)
+    p.insert_text((60, 612), "Datum, Unterschrift", fontsize=8)
+
+    q = doc.new_page()
+    q.insert_text((60, 80), "Ort:", fontsize=10)
+    q.draw_rect((120, 66, 400, 86), width=0.8)
+    q.set_rotation(90)
+    data = doc.tobytes()
+    doc.close()
+    return data
+
+
 def compare_fixtures() -> None:
     (HERE / "compare_a.pdf").write_bytes(compare_pdf(COMPARE_A, "Unterschrift Vermieter"))
     (HERE / "compare_b.pdf").write_bytes(compare_pdf(COMPARE_B, "Unterschrift Vermieter"))
@@ -163,6 +218,7 @@ def compare_fixtures() -> None:
 def main() -> None:
     compare_fixtures()
     (HERE / "scan.pdf").write_bytes(scan_pdf())
+    (HERE / "fill_form.pdf").write_bytes(fill_form_pdf())
     (HERE / "edit.pdf").write_bytes(edit_pdf())
     (HERE / "other.pdf").write_bytes(other_pdf())
     (HERE / "large.pdf").write_bytes(large_pdf())
