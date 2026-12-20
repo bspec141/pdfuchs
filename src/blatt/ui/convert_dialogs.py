@@ -363,7 +363,7 @@ class CompareDialog(QDialog):
 
 
 class BatchDialog(QDialog):
-    def __init__(self, folder: str, parent=None) -> None:
+    def __init__(self, folder: str, parent=None, preferred: str = "") -> None:
         super().__init__(parent)
         self.setWindowTitle("Stapelverarbeitung")
         self.source = FolderField(folder, "Ordner mit PDFs")
@@ -375,6 +375,8 @@ class BatchDialog(QDialog):
             self.ocr_lang.addItem("Deutsch + Englisch", "deu+eng")
         for lang in langs:
             self.ocr_lang.addItem(lang, lang)
+        if preferred:
+            self.ocr_lang.setCurrentIndex(max(0, self.ocr_lang.findData(preferred)))
         if not langs:
             self.do_ocr.setEnabled(False)
             self.do_ocr.setText("Texterkennung (Sprachdaten fehlen)")

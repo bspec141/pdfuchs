@@ -388,7 +388,9 @@ LANGUAGE_NAMES = {"deu": "Deutsch", "eng": "Englisch", "fra": "Französisch", "i
 
 
 class OcrDialog(QDialog):
-    def __init__(self, page_count: int, current: int, parent=None) -> None:
+    def __init__(
+        self, page_count: int, current: int, parent=None, preferred: str = ocr.DEFAULT_LANGUAGES
+    ) -> None:
         super().__init__(parent)
         self.setWindowTitle("Texterkennung (OCR)")
         self.languages = QComboBox()
@@ -399,6 +401,7 @@ class OcrDialog(QDialog):
         combos += [(lang, LANGUAGE_NAMES.get(lang, lang)) for lang in langs]
         for code, label in combos:
             self.languages.addItem(label, code)
+        self.languages.setCurrentIndex(max(0, self.languages.findData(preferred)))
         self.dpi = QSpinBox(minimum=150, maximum=600, singleStep=50, value=ocr.DEFAULT_DPI)
         self.dpi.setSuffix(" dpi")
         self.skip = QCheckBox("Seiten überspringen, die schon Text enthalten")

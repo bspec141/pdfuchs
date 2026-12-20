@@ -152,14 +152,27 @@ class StyleEditor(QWidget):
 
 
 LIMITS_TEXT = (
-    "So funktioniert es: Blatt entfernt den alten Absatz und setzt ihn mit dem neuen Text an "
-    "derselben Stelle neu.\n"
-    "• Wird der Text länger, verschiebt sich nachfolgender Inhalt nicht.\n"
-    "• Gemischte Formatierung im Absatz (z. B. ein fettes Wort) wird vereinheitlicht.\n"
-    "• Eingebettete PDF-Schriften lassen sich meist nicht wiederverwenden; Blatt nimmt die "
-    "gleiche oder eine ähnliche Windows-Schrift.\n"
-    "• Gescannte Seiten enthalten keinen Text (zuerst OCR ausführen)."
+    "Blatt ersetzt den Absatz an derselben Stelle.\n"
+    "• Nachfolgender Inhalt rückt nicht nach.\n"
+    "• Gemischte Formatierung wird vereinheitlicht.\n"
+    "• Fehlt die Originalschrift, nimmt Blatt eine ähnliche Windows-Schrift.\n"
+    "• Gescannte Seiten: zuerst Texterkennung (OCR)."
 )
+
+
+class WrapLabel(QLabel):
+    """Umbrechendes Label, das immer hoch genug für seinen Text ist (Qt berechnet die Höhe
+    umbrochener Labels in verschachtelten Layouts sonst für eine falsche Breite)."""
+
+    def __init__(self, text: str = "", parent=None) -> None:
+        super().__init__(text, parent)
+        self.setWordWrap(True)
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        h = self.heightForWidth(self.width())
+        if h > 0 and h != self.minimumHeight():
+            self.setMinimumHeight(h)
 
 
 class TextToolPanel(QWidget):
@@ -231,9 +244,8 @@ class TextToolPanel(QWidget):
         self.cancel_btn.clicked.connect(
             lambda: self.ctl.text_box and self.ctl.text_box.finish(cancel=True)
         )
-        self.limits = QLabel(LIMITS_TEXT)
-        self.limits.setWordWrap(True)
-        self.limits.setObjectName("hint")
+        self.limits = WrapLabel(LIMITS_TEXT)
+        self.limits.setObjectName("panelHint")
 
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)

@@ -170,6 +170,7 @@ QTreeWidget#outline::item {{ padding: 4px 2px; border-radius: 4px; }}
 QTreeWidget#outline::item:hover {{ background: {t.raised}; }}
 QTreeWidget#outline::item:selected {{ background: {t.accent}; color: {t.accent_text}; }}
 QLabel#emptyHint, QLabel#hint {{ color: {t.muted}; padding: 6px; }}
+QLabel#panelHint {{ color: {t.muted}; }}
 QLabel#errorText {{ color: #E5484D; }}
 QWidget#properties {{ background: {t.surface}; }}
 QLabel#panelTitle {{ font-weight: 600; font-size: 11pt; }}

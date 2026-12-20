@@ -232,6 +232,7 @@ class MainWindow(SecurityActionsMixin, ConvertActionsMixin, QMainWindow):
         )
         self.act_clear_recent = A("Datei", "Liste leeren", self.clear_recent)
         self.act_quit = A("Datei", "&Beenden", self.close, "Ctrl+Q")
+        self.act_settings = A("Datei", "&Einstellungen …", self.show_settings, "Ctrl+,", "settings")
         # Bearbeiten
         self.act_undo = A(
             "Bearbeiten", "&Rückgängig", self.undo, QKeySequence.StandardKey.Undo, "undo"
@@ -487,6 +488,7 @@ class MainWindow(SecurityActionsMixin, ConvertActionsMixin, QMainWindow):
         m.addAction(self.act_images_to_pdf)
         m.addSeparator()
         m.addAction(self.act_default_app)
+        m.addAction(self.act_settings)
         m.addSeparator()
         m.addAction(self.act_quit)
 
@@ -893,6 +895,11 @@ class MainWindow(SecurityActionsMixin, ConvertActionsMixin, QMainWindow):
             self.act_delete_pages,
         ]
         tab.view.set_two_page(self.act_double.isChecked())
+        zoom = self.settings.default_zoom
+        if zoom == "100":
+            tab.view.set_zoom(1.0)
+        else:
+            tab.view.set_fit(zoom)
         self._hide_start_page()
         idx = self.tabs.addTab(tab, tab.title)
         self.tabs.setTabToolTip(idx, str(session.path or session.display_name))
@@ -1366,6 +1373,33 @@ class MainWindow(SecurityActionsMixin, ConvertActionsMixin, QMainWindow):
             act.triggered.connect(lambda _c=False, f=f: self.open_paths([f]))
         self.recent_menu.addSeparator()
         self.recent_menu.addAction(self.act_clear_recent)
+
+    def show_settings(self) -> None:
+        from blatt.ui.settings_dialog import SettingsDialog
+
+        dlg = SettingsDialog(self.settings, self)
+        dlg.check_now.clicked.connect(self.check_updates_manual)
+        dlg.default_app.clicked.connect(self.make_default_app)
+        if not dlg.exec():
+            self.start_page.set_recent(self.settings.recent_files)
+            return
+        v = dlg.values()
+        if v["theme"] != self.theme.name:
+            self.set_theme(v["theme"])
+        self.settings.default_zoom = v["default_zoom"]
+        (self.act_double if v["two_page"] else self.act_single).setChecked(True)
+        self._set_two_page(v["two_page"])
+        self.act_sidebar.setChecked(v["show_sidebar"])
+        self._toggle_sidebar(v["show_sidebar"])
+        self.act_props.setChecked(v["show_properties"])
+        self._toggle_props(v["show_properties"])
+        self.settings.author = v["author"]
+        self.tool_ctx.author = self.settings.author
+        self.settings.ocr_language = v["ocr_language"]
+        self.act_auto_update.setChecked(v["auto_update"])
+        self.settings.auto_update = v["auto_update"]
+        self.start_page.set_recent(self.settings.recent_files)
+        self.statusBar().showMessage("Einstellungen gespeichert", 3000)
 
     def clear_recent(self) -> None:
         self.settings.clear_recent()

@@ -41,6 +41,8 @@ de.MakeDefault=Jetzt Blatt als Standard-App für PDFs festlegen (öffnet die Win
 en.MakeDefault=Make Blatt the default PDF app now (opens Windows Settings)
 de.PdfDoc=PDF-Dokument
 en.PdfDoc=PDF document
+de.DeleteSettings=Sollen auch deine persönlichen Blatt-Einstellungen und eigenen Stempel gelöscht werden?%n%n(Bei „Nein“ bleiben sie für eine spätere Neuinstallation erhalten.)
+en.DeleteSettings=Also delete your personal Blatt settings and custom stamps?%n%n(Choose "No" to keep them for a later reinstall.)
 
 [Tasks]
 Name: "assocpdf"; Description: "{cm:AssocTask}"; GroupDescription: "{cm:AssocGroup}"
@@ -84,9 +86,24 @@ Filename: "{app}\Blatt.exe"; Flags: nowait; Check: IsUpdate
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{localappdata}\Blatt\updates"
+Type: dirifempty; Name: "{localappdata}\Blatt"
+Type: dirifempty; Name: "{app}"
 
 [Code]
 function IsUpdate: Boolean;
 begin
   Result := ExpandConstant('{param:UPDATE|0}') = '1';
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  Dir: String;
+begin
+  if (CurUninstallStep = usPostUninstall) and not UninstallSilent then
+  begin
+    Dir := ExpandConstant('{userappdata}\Blatt');
+    if DirExists(Dir) then
+      if MsgBox(ExpandConstant('{cm:DeleteSettings}'), mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
+        DelTree(Dir, True, True, True);
+  end;
 end;

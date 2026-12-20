@@ -7,6 +7,7 @@
 <details>
 <summary>Weitere Screenshots</summary>
 
+![Text direkt im PDF bearbeiten](docs/screenshots/edit-text-dark.png)
 ![Helles Theme](docs/screenshots/document-light.png)
 ![Volltextsuche](docs/screenshots/search-dark.png)
 ![Startseite](docs/screenshots/start-dark.png)
@@ -57,7 +58,20 @@ Blatt wird in Phasen gebaut. Die Liste zeigt, was bereits funktioniert (✅) und
   Bildqualität, zwei PDFs vergleichen (Bericht mit beiden Fassungen nebeneinander, Unterschiede
   farbig markiert), Stapelverarbeitung für ganze Ordner (OCR, Wasserzeichen, Komprimieren) –
   alles im Hintergrund mit Fortschritt und Abbrechen
-- ⏳ **Phase 6 – Release 1.0**
+- ✅ **Phase 6 – Release 1.0:** Installer mit optionaler Dateizuordnung für .pdf,
+  Startmenü-Eintrag, sauberer Deinstallation (fragt, ob persönliche Einstellungen und eigene
+  Stempel ebenfalls entfernt werden sollen), Einstellungsdialog (Ctrl+,), Selbsttest der
+  gebündelten App im Release-Build
+
+## Bedienung in Kürze
+
+- **Text ändern:** Werkzeug „Text bearbeiten“ (Taste **T**), auf einen Absatz klicken, tippen,
+  daneben klicken oder Ctrl+Enter. **Neuer Text:** mit demselben Werkzeug auf eine freie Stelle
+  klicken.
+- **Kommentieren:** Hervorheben, Notiz, Textfeld, Freihand, Formen, Stempel und Messen sind in der
+  Werkzeugleiste; Eigenschaften (Farbe, Deckkraft, Linie) rechts im Panel.
+- **Alles andere** steckt in den Menüs – oder einfach **Ctrl+K** drücken und den Befehl tippen.
+- **Rückgängig/Wiederholen** (Ctrl+Z/Ctrl+Y) gilt für jede Änderung bis zum Schliessen.
 
 ## Installation
 
@@ -108,7 +122,8 @@ in PyMuPDF eingebaute Tesseract-Engine; die Sprachdaten `deu.traineddata` und `e
 
 ```powershell
 .\.venv\Scripts\pyinstaller packaging/blatt.spec --noconfirm
-iscc /DAppVersion=0.2.0 packaging\installer.iss
+iscc /DAppVersion=1.0.0 packaging\installer.iss
+.\dist\Blatt\Blatt.exe --selftest selftest.txt   # prüft OCR, Signatur usw. im Bundle
 ```
 
 Der Installer liegt danach in `packaging\Output\`. Ein Tag `v*` baut ihn automatisch per
@@ -120,6 +135,7 @@ GitHub Actions und hängt ihn an ein Release.
 - `src/blatt/ui/` – Oberfläche mit PySide6, ruft nur `blatt.core` auf
 - `tests/` – Tests für core (mit echten PDFs) und Smoke-Tests der Oberfläche (pytest-qt)
 - `packaging/` – PyInstaller-Spec, Inno-Setup-Skript, App-Icon
+- `tools/screenshots.py` – erzeugt die Screenshots in `docs/screenshots`
 
 ## Lizenz
 

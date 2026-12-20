@@ -121,6 +121,27 @@ class Settings:
     def author(self, value: str) -> None:
         self._set("comments/author", value)
 
+    # ---- Öffnen / OCR ------------------------------------------------------------
+
+    ZOOM_CHOICES = ("width", "page", "100")
+
+    @property
+    def default_zoom(self) -> str:
+        value = str(self._s.value("view/default_zoom", "width") or "width")
+        return value if value in self.ZOOM_CHOICES else "width"
+
+    @default_zoom.setter
+    def default_zoom(self, value: str) -> None:
+        self._set("view/default_zoom", value if value in self.ZOOM_CHOICES else "width")
+
+    @property
+    def ocr_language(self) -> str:
+        return str(self._s.value("ocr/language", "deu+eng") or "deu+eng")
+
+    @ocr_language.setter
+    def ocr_language(self, value: str) -> None:
+        self._set("ocr/language", value)
+
     @property
     def last_pfx(self) -> str:
         return str(self._s.value("security/last_pfx", "") or "")

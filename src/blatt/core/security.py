@@ -7,6 +7,7 @@ import io
 import logging
 import re
 import ssl
+import warnings
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -206,6 +207,8 @@ def describe_permissions(doc: pymupdf.Document) -> list[tuple[str, bool]]:
 
 for _name in ("pyhanko", "pyhanko_certvalidator"):
     logging.getLogger(_name).setLevel(logging.CRITICAL)
+# pyHanko importiert DSA-Typen; Blatt signiert nur mit RSA/ECDSA
+warnings.filterwarnings("ignore", message="DSA is deprecated")
 
 
 @dataclass

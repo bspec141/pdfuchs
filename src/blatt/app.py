@@ -109,6 +109,10 @@ def start_server(on_files) -> QLocalServer:
 
 def main(argv: list[str] | None = None) -> int:
     argv = argv if argv is not None else sys.argv
+    if len(argv) >= 3 and argv[1] == "--selftest":
+        from blatt.selftest import run
+
+        return run(Path(argv[2]))
     app = QApplication(argv)
     app.setApplicationName(APP_NAME)
     app.setApplicationVersion(__version__)

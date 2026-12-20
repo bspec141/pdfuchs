@@ -352,7 +352,7 @@ class SecurityActionsMixin:
         if getattr(self, "_ocr_job", None) is not None:
             QMessageBox.information(self, APP_NAME, "Es läuft bereits eine Texterkennung.")
             return
-        dlg = OcrDialog(tab.session.page_count, tab.current_page, self)
+        dlg = OcrDialog(tab.session.page_count, tab.current_page, self, self.settings.ocr_language)
         while True:
             if not dlg.exec():
                 return

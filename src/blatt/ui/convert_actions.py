@@ -316,7 +316,7 @@ class ConvertActionsMixin:
 
     def batch_process(self) -> None:
         tab = self.current_tab()
-        dlg = BatchDialog(str(self._default_dir(tab)), self)
+        dlg = BatchDialog(str(self._default_dir(tab)), self, self.settings.ocr_language)
         if not dlg.exec():
             return
         try:

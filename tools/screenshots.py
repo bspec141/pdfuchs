@@ -1,8 +1,12 @@
-"""Erzeugt die README-Screenshots in docs/screenshots (dunkles und helles Theme)."""
+"""Erzeugt die README-Screenshots in docs/screenshots (dunkles und helles Theme).
+
+Aufruf: python tools/screenshots.py  (öffnet kurz ein Fenster; braucht echte Schriften)
+"""
 
 from __future__ import annotations
 
 import os
+import shutil
 import sys
 import tempfile
 import time
@@ -21,12 +25,42 @@ def settle(app: QApplication, seconds: float) -> None:
         time.sleep(0.02)
 
 
+def sample_pdf(target: Path) -> None:
+    """Beispieldokument mit Kommentaren, Stempel und Markierungen."""
+    import pymupdf
+
+    from blatt.core import annotations as an
+    from blatt.core import security as sec
+
+    shutil.copy(ROOT / "tests" / "fixtures" / "edit.pdf", target)
+    doc = pymupdf.open(target)
+    page = doc[0]
+    style = an.Style(color=(1.0, 0.83, 0.25), author="Blatt")
+    hits = sec.find_text_rects(page, "zuzüglich Mehrwertsteuer")
+    an.add_text_markup(page, "Highlight", hits, style)
+    an.add_note(
+        page,
+        (400, 125),
+        "Bitte Preise bis Freitag bestätigen.",
+        an.Style(color=(0.88, 0.51, 0.24), author="Blatt"),
+    )
+    stamp = an.render_text_stamp(an.TextStamp("GENEHMIGT", (0.1, 0.55, 0.2)))
+    an.add_stamp_image(page, (320, 296, 480, 342), stamp, an.Style(author="Blatt"), "Genehmigt")
+    an.add_shape(page, "Square", (66, 395, 306, 445), an.Style(color=(0.2, 0.5, 0.9), width=2))
+    doc.saveIncr()
+    doc.close()
+
+
 def main() -> None:
     os.environ["BLATT_CONFIG_DIR"] = tempfile.mkdtemp(prefix="blatt-shot-")
     app = QApplication(sys.argv)
     from blatt.ui.main_window import MainWindow
 
     OUT.mkdir(parents=True, exist_ok=True)
+    work = Path(tempfile.mkdtemp(prefix="blatt-shot-doc-"))
+    doc_path = work / "Angebot.pdf"
+    sample_pdf(doc_path)
+
     win = MainWindow()
     win.resize(1400, 860)
     win.show()
@@ -34,19 +68,39 @@ def main() -> None:
         win.set_theme(name)
         settle(app, 0.3)
         win.grab().save(str(OUT / f"start-{name}.png"))
-    win.open_paths([ROOT / "tests" / "fixtures" / "large.pdf"])
-    tab = win.current_tab()
-    tab.outline  # noqa: B018
+
+    (tab,) = win.open_paths([doc_path])
+    tab.view.set_zoom(1.25)
+    tab.sidebar.setCurrentIndex(2)  # Kommentarliste
     for name in ("dark", "light"):
         win.set_theme(name)
-        settle(app, 1.5)
+        settle(app, 0.5)
+        tab.view.go_to_page(0)
+        settle(app, 1.0)
         win.grab().save(str(OUT / f"document-{name}.png"))
-    tab.search.open_bar()
-    tab.search.field.setText("Zeile 7")
-    tab.search.start_search()
+
+    # Text direkt bearbeiten
     win.set_theme("dark")
+    tab.sidebar.setCurrentIndex(0)
+    win.set_tool("edittext")
+    tab.view.go_to_page(0)
+    settle(app, 0.6)
+    tab.tools._edittext_click(0, (100, 140), None)
+    settle(app, 0.8)
+    win.grab().save(str(OUT / "edit-text-dark.png"))
+    if tab.tools.text_box is not None:
+        tab.tools.text_box.finish(cancel=True)
+    win.set_tool("select")
+
+    # Volltextsuche im grossen Dokument
+    win.open_paths([ROOT / "tests" / "fixtures" / "large.pdf"])
+    big = win.current_tab()
+    big.search.open_bar()
+    big.search.field.setText("Zeile 7")
+    big.search.start_search()
     settle(app, 1.5)
     win.grab().save(str(OUT / "search-dark.png"))
+
     for f in sorted(OUT.glob("*.png")):
         print(f)
     for t in win.document_tabs():
