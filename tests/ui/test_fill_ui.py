@@ -8,9 +8,9 @@ import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
 
-from blatt.ui.fill_tools import BoxLineEdit
-from blatt.ui.main_window import MainWindow, greeting
-from blatt.ui.settings import Settings
+from pdfuchs.ui.fill_tools import BoxLineEdit
+from pdfuchs.ui.main_window import MainWindow, greeting
+from pdfuchs.ui.settings import Settings
 
 
 @pytest.fixture
@@ -189,7 +189,7 @@ def test_closing_with_open_editor_keeps_text(win, form_tab, monkeypatch):
     asked = []
     monkeypatch.setattr(QMessageBox, "exec", lambda self: asked.append(1) or 0)
     win._confirm_discard(form_tab)
-    assert asked  # offene Eingabe zählt als Änderung: Blatt fragt nach dem Speichern
+    assert asked  # offene Eingabe zählt als Änderung: PDFuchs fragt nach dem Speichern
     assert widgets(form_tab) == {"Text1": "Noch offen"}
 
 
@@ -218,4 +218,4 @@ def test_greeting_by_time_of_day():
 
 def test_start_page_wordmark_uses_accent(win):
     text = win.start_page.wordmark.text()
-    assert "Blatt" in text and win.theme.accent in text
+    assert text.startswith("PD") and "Fuchs</span>" in text and win.theme.accent in text

@@ -29,35 +29,35 @@ def sample_pdf(target: Path) -> None:
     """Beispieldokument mit Kommentaren, Stempel und Markierungen."""
     import pymupdf
 
-    from blatt.core import annotations as an
-    from blatt.core import security as sec
+    from pdfuchs.core import annotations as an
+    from pdfuchs.core import security as sec
 
     shutil.copy(ROOT / "tests" / "fixtures" / "edit.pdf", target)
     doc = pymupdf.open(target)
     page = doc[0]
-    style = an.Style(color=(1.0, 0.83, 0.25), author="Blatt")
+    style = an.Style(color=(1.0, 0.83, 0.25), author="PDFuchs")
     hits = sec.find_text_rects(page, "zuzüglich Mehrwertsteuer")
     an.add_text_markup(page, "Highlight", hits, style)
     an.add_note(
         page,
         (400, 125),
         "Bitte Preise bis Freitag bestätigen.",
-        an.Style(color=(0.88, 0.51, 0.24), author="Blatt"),
+        an.Style(color=(0.88, 0.51, 0.24), author="PDFuchs"),
     )
     stamp = an.render_text_stamp(an.TextStamp("GENEHMIGT", (0.1, 0.55, 0.2)))
-    an.add_stamp_image(page, (320, 296, 480, 342), stamp, an.Style(author="Blatt"), "Genehmigt")
+    an.add_stamp_image(page, (320, 296, 480, 342), stamp, an.Style(author="PDFuchs"), "Genehmigt")
     an.add_shape(page, "Square", (66, 395, 306, 445), an.Style(color=(0.2, 0.5, 0.9), width=2))
     doc.saveIncr()
     doc.close()
 
 
 def main() -> None:
-    os.environ["BLATT_CONFIG_DIR"] = tempfile.mkdtemp(prefix="blatt-shot-")
+    os.environ["PDFUCHS_CONFIG_DIR"] = tempfile.mkdtemp(prefix="pdfuchs-shot-")
     app = QApplication(sys.argv)
-    from blatt.ui.main_window import MainWindow
+    from pdfuchs.ui.main_window import MainWindow
 
     OUT.mkdir(parents=True, exist_ok=True)
-    work = Path(tempfile.mkdtemp(prefix="blatt-shot-doc-"))
+    work = Path(tempfile.mkdtemp(prefix="pdfuchs-shot-doc-"))
     doc_path = work / "Angebot.pdf"
     sample_pdf(doc_path)
 

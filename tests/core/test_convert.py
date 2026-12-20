@@ -6,8 +6,8 @@ import shutil
 import pymupdf
 import pytest
 
-from blatt.core import batch, compare, content, convert, ocr
-from blatt.core.errors import BlattError
+from pdfuchs.core import batch, compare, content, convert, ocr
+from pdfuchs.core.errors import FuchsError
 
 # ---- PDF → Bilder ------------------------------------------------------------------------
 
@@ -63,11 +63,11 @@ def test_tiff_writer_strips(tmp_path):
 
 def test_image_export_errors(fixtures, tmp_path):
     doc = pymupdf.open(fixtures / "text.pdf")
-    with pytest.raises(BlattError):
+    with pytest.raises(FuchsError):
         convert.pdf_to_images(doc, [0], tmp_path, "x", convert.ImageExport(fmt="gif"))
-    with pytest.raises(BlattError):
+    with pytest.raises(FuchsError):
         convert.pdf_to_images(doc, [0], tmp_path, "x", convert.ImageExport(dpi=5000))
-    with pytest.raises(BlattError):
+    with pytest.raises(FuchsError):
         convert.pdf_to_images(doc, [], tmp_path, "x", convert.ImageExport())
 
 
@@ -122,14 +122,14 @@ def test_images_to_pdf_a4_with_margin(tmp_path):
     assert round(doc[1].rect.width) == 595
     info = doc[1].get_image_info()[0]["bbox"]
     assert info[1] >= 28 and info[3] <= 842 - 28 + 0.5  # Rand eingehalten
-    with pytest.raises(BlattError):
+    with pytest.raises(FuchsError):
         convert.images_to_pdf([])
 
 
 def test_images_to_pdf_bad_file(tmp_path):
     bad = tmp_path / "kaputt.png"
     bad.write_bytes(b"kein bild")
-    with pytest.raises(BlattError, match=r"kaputt\.png"):
+    with pytest.raises(FuchsError, match=r"kaputt\.png"):
         convert.images_to_pdf([bad])
 
 
@@ -193,11 +193,11 @@ def test_compress_never_grows(fixtures, tmp_path):
 
 
 def test_compress_errors(fixtures, tmp_path):
-    with pytest.raises(BlattError):
+    with pytest.raises(FuchsError):
         convert.compress_bytes(b"kein pdf")
-    with pytest.raises(BlattError, match="passwortgeschützt"):
+    with pytest.raises(FuchsError, match="passwortgeschützt"):
         convert.compress_bytes((fixtures / "encrypted.pdf").read_bytes())
-    with pytest.raises(BlattError):
+    with pytest.raises(FuchsError):
         convert.compress_bytes((fixtures / "text.pdf").read_bytes(), custom=(5, 50))
 
 
@@ -253,7 +253,7 @@ def test_compare_insertion_across_pages(tmp_path):
 
 def test_compare_without_text(fixtures):
     a = pymupdf.open(fixtures / "scan.pdf")
-    with pytest.raises(BlattError, match="Texterkennung"):
+    with pytest.raises(FuchsError, match="Texterkennung"):
         compare.compare_documents(a, pymupdf.open(fixtures / "scan.pdf"))
 
 
@@ -311,17 +311,17 @@ def test_batch_ocr_with_suffix_in_same_folder(fixtures, tmp_path):
 
 def test_batch_validation(fixtures, tmp_path):
     src = _folder(fixtures, tmp_path)
-    with pytest.raises(BlattError, match="Arbeitsschritt"):
+    with pytest.raises(FuchsError, match="Arbeitsschritt"):
         batch.run_batch(batch.BatchJob(src, tmp_path / "o"))
-    with pytest.raises(BlattError, match="Namenszusatz"):
+    with pytest.raises(FuchsError, match="Namenszusatz"):
         batch.run_batch(batch.BatchJob(src, src, compress="low"))
-    with pytest.raises(BlattError, match="nicht im Quellordner"):
+    with pytest.raises(FuchsError, match="nicht im Quellordner"):
         batch.run_batch(batch.BatchJob(src, src / "aus", recursive=True, compress="low"))
     empty = tmp_path / "leer"
     empty.mkdir()
-    with pytest.raises(BlattError, match="keine PDF"):
+    with pytest.raises(FuchsError, match="keine PDF"):
         batch.run_batch(batch.BatchJob(empty, tmp_path / "o", compress="low"))
-    with pytest.raises(BlattError, match="existiert nicht"):
+    with pytest.raises(FuchsError, match="existiert nicht"):
         batch.run_batch(batch.BatchJob(tmp_path / "fehlt", tmp_path / "o", compress="low"))
 
 

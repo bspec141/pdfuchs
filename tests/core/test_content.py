@@ -5,8 +5,8 @@ import datetime as dt
 import pymupdf
 import pytest
 
-from blatt.core import content
-from blatt.core.errors import BlattError
+from pdfuchs.core import content
+from pdfuchs.core.errors import FuchsError
 
 
 def _png(w=40, h=20, color=(200, 30, 30)) -> bytes:
@@ -53,7 +53,7 @@ def test_image_at_replace_delete(fixtures):
 
 
 def test_load_pixmap_rejects_garbage():
-    with pytest.raises(BlattError):
+    with pytest.raises(FuchsError):
         content.load_pixmap(b"kein bild")
 
 
@@ -62,13 +62,13 @@ def test_links_uri_and_page():
     d.new_page()
     d.new_page()
     p = d[0]
-    content.add_link(p, (72, 72, 200, 90), uri="blatt.example")
+    content.add_link(p, (72, 72, 200, 90), uri="pdfuchs.example")
     content.add_link(p, (72, 100, 200, 118), target_page=1)
     content.add_link(p, (72, 130, 200, 148), uri="info@example.com")
     p = d.reload_page(p)
     links = content.page_links(p)
     assert [ln.kind for ln in links] == ["uri", "page", "uri"]
-    assert links[0].uri == "https://blatt.example"
+    assert links[0].uri == "https://pdfuchs.example"
     assert links[1].target == 1 and links[1].description == "Seite 2"
     assert links[2].uri == "mailto:info@example.com"
     hit = content.link_at(p, (100, 80))
@@ -76,9 +76,9 @@ def test_links_uri_and_page():
     content.delete_link(p, 0)
     p = d.reload_page(p)
     assert [ln.kind for ln in content.page_links(p)] == ["page", "uri"]
-    with pytest.raises(BlattError):
+    with pytest.raises(FuchsError):
         content.add_link(p, (72, 72, 200, 90), target_page=5)
-    with pytest.raises(BlattError):
+    with pytest.raises(FuchsError):
         content.add_link(p, (72, 72, 200, 90), uri="  ")
 
 
@@ -129,7 +129,7 @@ def test_header_footer_page_numbers_and_bates():
 def test_header_footer_empty_raises():
     d = pymupdf.open()
     d.new_page()
-    with pytest.raises(BlattError):
+    with pytest.raises(FuchsError):
         content.apply_header_footer(d, content.HeaderFooter(texts={"top_left": " "}), [0])
 
 
@@ -176,5 +176,5 @@ def test_image_watermark(tmp_path):
 def test_watermark_requires_content():
     d = pymupdf.open()
     d.new_page()
-    with pytest.raises(BlattError):
+    with pytest.raises(FuchsError):
         content.apply_watermark(d, content.Watermark(text="  "), [0])

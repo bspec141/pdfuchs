@@ -2,9 +2,9 @@ from __future__ import annotations
 
 import pytest
 
-from blatt.core.document import open_document
-from blatt.core.errors import PageRangeError, PasswordRequiredError, SaveError
-from blatt.core.pages import (
+from pdfuchs.core.document import open_document
+from pdfuchs.core.errors import PageRangeError, PasswordRequiredError, SaveError
+from pdfuchs.core.pages import (
     MM,
     crop_pages,
     delete_pages,

@@ -3,9 +3,9 @@ from __future__ import annotations
 import pymupdf
 import pytest
 
-from blatt.core import annotations as an
-from blatt.core.document import open_document
-from blatt.core.errors import BlattError
+from pdfuchs.core import annotations as an
+from pdfuchs.core.document import open_document
+from pdfuchs.core.errors import FuchsError
 
 
 @pytest.fixture
@@ -27,7 +27,7 @@ def test_words_between_and_text(doc):
     page = doc[0]
     words = an.words_between(page, (75, 125), (300, 125))
     text = an.words_text(words)
-    assert text.startswith("Blatt Testdokument")
+    assert text.startswith("PDFuchs Testdokument")
     rects = an.line_rects(words)
     assert len(rects) == 1
 
@@ -53,7 +53,7 @@ def test_text_markup(doc, kind):
 
 
 def test_markup_without_text_refused(doc):
-    with pytest.raises(BlattError):
+    with pytest.raises(FuchsError):
         an.add_text_markup(doc[0], "Highlight", [], STYLE)
 
 
@@ -81,11 +81,11 @@ def test_textbox_shows_text_when_rendered(doc):
 
 
 def test_too_small_refused(doc):
-    with pytest.raises(BlattError):
+    with pytest.raises(FuchsError):
         an.add_shape(doc[0], "Square", (100, 100, 101, 101), STYLE)
-    with pytest.raises(BlattError):
+    with pytest.raises(FuchsError):
         an.add_line(doc[0], (100, 100), (100.5, 100), STYLE)
-    with pytest.raises(BlattError):
+    with pytest.raises(FuchsError):
         an.add_ink(doc[0], [[(1, 1)]], STYLE)
 
 
@@ -148,7 +148,7 @@ def test_add_area(doc):
     xref, _label, text = an.add_area(page, pts, an.MeasureScale(), STYLE)
     assert text == "645,16 mm²"
     assert "Umfang: 101,6 mm" in an.get_annotation(page, xref).content
-    with pytest.raises(BlattError):
+    with pytest.raises(FuchsError):
         an.add_area(page, pts[:2], an.MeasureScale(), STYLE)
 
 
@@ -189,7 +189,7 @@ def test_markup_cannot_move(doc):
     page = doc[0]
     rects = an.line_rects(an.words_between(page, (75, 125), (200, 125)))
     xref = an.add_text_markup(page, "Highlight", rects, STYLE)
-    with pytest.raises(BlattError):
+    with pytest.raises(FuchsError):
         an.move_annotation(page, xref, 10, 10)
 
 
@@ -233,3 +233,16 @@ def test_default_styles():
     assert styles.get("highlight").opacity == 0.5
     styles.get("highlight").color = (0, 1, 0)
     assert styles.get("highlight").color == (0, 1, 0)
+
+
+def test_measurement_from_blatt_era_still_groups(doc):
+    """Messungen, die noch unter dem alten Namen „Blatt“ gespeichert wurden, bleiben gekoppelt."""
+    page = doc[0]
+    line, label, _ = an.add_distance(page, (100, 300), (300, 300), an.MeasureScale(), STYLE)
+    for x in (line, label):
+        a = next(a for a in page.annots() if a.xref == x)
+        a.set_info(subject="blatt-measure:abc123")
+        a.update()
+    assert an.get_annotation(page, line).group == "blatt-measure:abc123"
+    an.delete_annotation(page, line)
+    assert list(page.annots()) == []

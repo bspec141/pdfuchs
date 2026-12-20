@@ -11,10 +11,10 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.hazmat.primitives.serialization import pkcs12
 from cryptography.x509.oid import NameOID
 
-from blatt.core import forms
-from blatt.core import security as sec
-from blatt.core.errors import BlattError
-from blatt.core.session import DocumentSession
+from pdfuchs.core import forms
+from pdfuchs.core import security as sec
+from pdfuchs.core.errors import FuchsError
+from pdfuchs.core.session import DocumentSession
 
 
 @pytest.fixture(scope="module")
@@ -110,13 +110,13 @@ def test_search_redaction_patterns(tmp_path):
 def test_redaction_errors():
     doc = pymupdf.open()
     page = doc.new_page()
-    with pytest.raises(BlattError):
+    with pytest.raises(FuchsError):
         sec.apply_redactions(doc)
-    with pytest.raises(BlattError):
+    with pytest.raises(FuchsError):
         sec.find_text_rects(page, "  ")
-    with pytest.raises(BlattError):
+    with pytest.raises(FuchsError):
         sec.find_text_rects(page, "([", regex=True)
-    with pytest.raises(BlattError):
+    with pytest.raises(FuchsError):
         sec.mark_redaction(page, (10, 10, 10.5, 50))
 
 
@@ -184,9 +184,9 @@ def test_encryption_aes256_with_permissions(fixtures, tmp_path):
 
 
 def test_encryption_validation():
-    with pytest.raises(BlattError):
+    with pytest.raises(FuchsError):
         sec.Encryption("", "").validate()
-    with pytest.raises(BlattError):
+    with pytest.raises(FuchsError):
         sec.Encryption("abc", "", {"print"}).validate()
     sec.Encryption("", "owner", {"print"}).validate()  # nur Berechtigungen, frei lesbar
     kw = sec.Encryption("u", "o", set()).save_kwargs()
@@ -270,14 +270,14 @@ def test_sign_new_visible_field_and_detect_tampering(tmp_path, pfx_file):
 
 def test_sign_errors(tmp_path, pfx_file):
     path = _signable(tmp_path)
-    with pytest.raises(BlattError, match="Passwort"):
+    with pytest.raises(FuchsError, match="Passwort"):
         sec.sign_pdf(path.read_bytes(), sec.SignRequest(pfx_file, "falsch", "Unterschrift"))
     signed = sec.sign_pdf(path.read_bytes(), sec.SignRequest(pfx_file, "geheim", "Unterschrift"))
-    with pytest.raises(BlattError, match="bereits signiert"):
+    with pytest.raises(FuchsError, match="bereits signiert"):
         sec.sign_pdf(signed, sec.SignRequest(pfx_file, "geheim", "Unterschrift"))
     junk = tmp_path / "junk.pfx"
     junk.write_bytes(b"kein zertifikat")
-    with pytest.raises(BlattError):
+    with pytest.raises(FuchsError):
         sec.load_signer(junk, "x")
 
 
@@ -301,7 +301,7 @@ def test_sign_encrypted_document(tmp_path, pfx_file):
     s.save()
     s.close()
     data = path.read_bytes()
-    with pytest.raises(BlattError, match="verschlüsselt"):
+    with pytest.raises(FuchsError, match="verschlüsselt"):
         sec.sign_pdf(data, sec.SignRequest(pfx_file, "geheim", "Unterschrift"))
     signed = sec.sign_pdf(
         data, sec.SignRequest(pfx_file, "geheim", "Unterschrift", doc_password="pw")

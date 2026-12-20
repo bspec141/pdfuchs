@@ -3,11 +3,11 @@ from __future__ import annotations
 import pymupdf
 import pytest
 
-from blatt.core.document import open_document
-from blatt.core.outline import get_outline
-from blatt.core.recent import add_recent, existing_only, remove_recent
-from blatt.core.render import all_page_sizes, render_page, rotate_rect
-from blatt.core.search import search_document, search_page
+from pdfuchs.core.document import open_document
+from pdfuchs.core.outline import get_outline
+from pdfuchs.core.recent import add_recent, existing_only, remove_recent
+from pdfuchs.core.render import all_page_sizes, render_page, rotate_rect
+from pdfuchs.core.search import search_document, search_page
 
 
 @pytest.fixture
@@ -123,7 +123,7 @@ def test_recent(tmp_path):
 
 @pytest.mark.parametrize("rot", [0, 90, 180, 270])
 def test_rotate_unrotate_point_roundtrip(rot):
-    from blatt.core.render import rotate_point, unrotate_point
+    from pdfuchs.core.render import rotate_point, unrotate_point
 
     w, h = 595.0, 842.0
     for x, y in [(0, 0), (10, 20), (595, 842), (300, 100)]:

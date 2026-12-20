@@ -3,7 +3,7 @@ from __future__ import annotations
 import hashlib
 from pathlib import Path
 
-from blatt.ui.updater import UpdateController
+from pdfuchs.ui.updater import UpdateController
 
 
 def test_controller_downloads_in_background(qtbot, update_server, tmp_path):

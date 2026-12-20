@@ -2,10 +2,10 @@ from __future__ import annotations
 
 import pytest
 
-from blatt.core import (
-    BlattError,
+from pdfuchs.core import (
     DamagedPdfError,
     FileMissingError,
+    FuchsError,
     NotAPdfError,
     PasswordRequiredError,
     WrongPasswordError,
@@ -19,7 +19,7 @@ def test_open_valid_pdf(fixtures):
     info = document_info(doc)
     assert info.page_count == 3
     assert info.title == "Testdokument"
-    assert info.author == "Blatt Tests"
+    assert info.author == "PDFuchs Tests"
     assert not info.encrypted
     assert "Seite 2" in doc[1].get_text()
     doc.close()
@@ -84,7 +84,7 @@ def test_encrypted_correct_password(fixtures):
     doc.close()
 
 
-def test_all_errors_are_blatt_errors():
+def test_all_errors_are_fuchs_errors():
     for cls in (
         DamagedPdfError,
         FileMissingError,
@@ -92,7 +92,7 @@ def test_all_errors_are_blatt_errors():
         PasswordRequiredError,
         WrongPasswordError,
     ):
-        assert issubclass(cls, BlattError)
+        assert issubclass(cls, FuchsError)
 
 
 def test_core_does_not_import_qt():
@@ -100,7 +100,7 @@ def test_core_does_not_import_qt():
     import sys
 
     code = (
-        "import sys, blatt.core; "
+        "import sys, pdfuchs.core; "
         "bad = [m for m in sys.modules if m.startswith(('PySide6', 'shiboken6'))]; "
         "print(bad); sys.exit(1 if bad else 0)"
     )

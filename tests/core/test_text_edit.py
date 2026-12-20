@@ -3,8 +3,8 @@ from __future__ import annotations
 import pymupdf
 import pytest
 
-from blatt.core import text_edit as te
-from blatt.core.errors import BlattError
+from pdfuchs.core import text_edit as te
+from pdfuchs.core.errors import FuchsError
 
 
 @pytest.fixture
@@ -164,10 +164,10 @@ def test_add_text_visual_position_on_rotated_pages(rotation):
     page = d.new_page()
     page.set_rotation(rotation)
     font = te.new_text_font("arial")
-    rect = te.add_text(page, (100, 150), "Hallo Blatt\nZweite Zeile", font, 14, (0.8, 0, 0))
+    rect = te.add_text(page, (100, 150), "Hallo PDFuchs\nZweite Zeile", font, 14, (0.8, 0, 0))
     assert rect.x0 == 100 and rect.y0 == 150 and rect.height > 28
     words = page.get_text("words")
-    assert [w[4] for w in words] == ["Hallo", "Blatt", "Zweite", "Zeile"]
+    assert [w[4] for w in words] == ["Hallo", "PDFuchs", "Zweite", "Zeile"]
     first = pymupdf.Rect(words[0][:4]) * page.rotation_matrix
     assert first.x0 == pytest.approx(100, abs=2)
     assert first.y0 == pytest.approx(150, abs=4)
@@ -190,7 +190,7 @@ def test_add_text_wraps_to_width():
 
 def test_add_text_rejects_empty():
     d = pymupdf.open()
-    with pytest.raises(BlattError):
+    with pytest.raises(FuchsError):
         te.add_text(d.new_page(), (10, 10), " \n ", te.new_text_font("arial"), 12)
 
 

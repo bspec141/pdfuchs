@@ -3,8 +3,8 @@ from __future__ import annotations
 import pymupdf
 import pytest
 
-from blatt.core import forms
-from blatt.core.errors import BlattError
+from pdfuchs.core import forms
+from pdfuchs.core.errors import FuchsError
 
 
 def _reload(doc):
@@ -83,18 +83,18 @@ def test_field_at_and_names(form_doc):
     assert f is not None and f.name == "Name"
     assert forms.field_at(p, (500, 700)) is None
     assert forms.unique_name(form_doc, "text") == "Text1"
-    with pytest.raises(BlattError, match="gibt es schon"):
+    with pytest.raises(FuchsError, match="gibt es schon"):
         forms.add_text_field(p, (300, 72, 400, 92), "Name")
-    with pytest.raises(BlattError, match="schon eine Option"):
+    with pytest.raises(FuchsError, match="schon eine Option"):
         forms.add_radio_button(p, (300, 200, 314, 214), "Farbe", "Rot")
-    with pytest.raises(BlattError):
+    with pytest.raises(FuchsError):
         forms.add_combobox(p, (300, 230, 400, 250), "Leer", [" ", ""])
 
 
 def test_signature_field_cannot_be_filled(form_doc):
     p = form_doc[0]
     sig = next(f for f in forms.page_fields(p) if f.kind == "signature")
-    with pytest.raises(BlattError):
+    with pytest.raises(FuchsError):
         forms.set_value(p, sig.xref, "x")
 
 
@@ -127,5 +127,5 @@ def test_flatten_keeps_values_as_content(form_doc):
 def test_flatten_without_fields_raises():
     d = pymupdf.open()
     d.new_page()
-    with pytest.raises(BlattError):
+    with pytest.raises(FuchsError):
         forms.flatten(d)

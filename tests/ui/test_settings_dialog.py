@@ -4,9 +4,9 @@ import shutil
 
 import pytest
 
-from blatt.ui import settings_dialog as sdlg
-from blatt.ui.main_window import MainWindow
-from blatt.ui.settings import Settings
+from pdfuchs.ui import settings_dialog as sdlg
+from pdfuchs.ui.main_window import MainWindow
+from pdfuchs.ui.settings import Settings
 
 
 @pytest.fixture

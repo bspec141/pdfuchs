@@ -8,11 +8,11 @@ from PySide6.QtCore import QPoint, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QFileDialog, QInputDialog, QMessageBox
 
-from blatt.core import content as ct
-from blatt.core import forms
-from blatt.ui import document_dialogs
-from blatt.ui.main_window import MainWindow
-from blatt.ui.settings import Settings
+from pdfuchs.core import content as ct
+from pdfuchs.core import forms
+from pdfuchs.ui import document_dialogs
+from pdfuchs.ui.main_window import MainWindow
+from pdfuchs.ui.settings import Settings
 
 
 @pytest.fixture
@@ -108,7 +108,7 @@ def test_edit_paragraph_with_panel_size(win, tab):
     assert tab.tools.text_box is box  # Panel-Änderung schliesst den Editor nicht
     panel.commit_btn.click()
     with tab.session.lock:
-        from blatt.core.text_edit import text_blocks
+        from pdfuchs.core.text_edit import text_blocks
 
         blk = next(b for b in text_blocks(tab.session.doc[0]) if b.text.startswith("Wir"))
     assert blk.size == pytest.approx(13)
@@ -196,15 +196,15 @@ def test_insert_and_follow_link(win, tab, monkeypatch):
 def test_external_link_asks_and_blocks_unsafe(win, tab, monkeypatch):
     opened = []
     monkeypatch.setattr(
-        "blatt.ui.edit_tools.QDesktopServices.openUrl", lambda url: opened.append(url.toString())
+        "pdfuchs.ui.edit_tools.QDesktopServices.openUrl", lambda url: opened.append(url.toString())
     )
     monkeypatch.setattr(
         QMessageBox, "question", staticmethod(lambda *a, **k: QMessageBox.StandardButton.Open)
     )
-    tab.tools.follow_link(ct.LinkInfo(0, 0, (0, 0, 1, 1), "uri", uri="https://blatt.example"))
-    assert opened == ["https://blatt.example"]
+    tab.tools.follow_link(ct.LinkInfo(0, 0, (0, 0, 1, 1), "uri", uri="https://pdfuchs.example"))
+    assert opened == ["https://pdfuchs.example"]
     tab.tools.follow_link(ct.LinkInfo(0, 0, (0, 0, 1, 1), "uri", uri="file:///C:/x.exe"))
-    assert opened == ["https://blatt.example"]
+    assert opened == ["https://pdfuchs.example"]
     assert any("Sicherheitsgründen" in e for e in win.errors)
 
 

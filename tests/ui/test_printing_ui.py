@@ -6,11 +6,11 @@ import pymupdf
 import pytest
 from PySide6.QtPrintSupport import QPrintDialog, QPrinter, QPrintPreviewDialog, QPrintPreviewWidget
 
-from blatt.core.printing import Scaling
-from blatt.ui import printing
-from blatt.ui.main_window import MainWindow
-from blatt.ui.printing import PrintOptions, paint_document
-from blatt.ui.settings import Settings
+from pdfuchs.core.printing import Scaling
+from pdfuchs.ui import printing
+from pdfuchs.ui.main_window import MainWindow
+from pdfuchs.ui.printing import PrintOptions, paint_document
+from pdfuchs.ui.settings import Settings
 
 
 @pytest.fixture

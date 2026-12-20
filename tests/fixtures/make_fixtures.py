@@ -17,8 +17,8 @@ def text_pdf() -> bytes:
     for i in range(1, 4):
         page = doc.new_page(width=595, height=842)
         page.insert_text((72, 90), f"Seite {i}", fontsize=24)
-        page.insert_text((72, 130), "Blatt Testdokument – Grüsse aus Zürich.", fontsize=12)
-    doc.set_metadata({"title": "Testdokument", "author": "Blatt Tests"})
+        page.insert_text((72, 130), "PDFuchs Testdokument – Grüsse aus Zürich.", fontsize=12)
+    doc.set_metadata({"title": "Testdokument", "author": "PDFuchs Tests"})
     data = doc.tobytes(garbage=3, deflate=True)
     doc.close()
     return data

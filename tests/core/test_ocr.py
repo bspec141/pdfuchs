@@ -3,8 +3,8 @@ from __future__ import annotations
 import pymupdf
 import pytest
 
-from blatt.core import ocr
-from blatt.core.errors import BlattError
+from pdfuchs.core import ocr
+from pdfuchs.core.errors import FuchsError
 
 needs_tessdata = pytest.mark.skipif(
     not ocr.available_languages() or "deu" not in ocr.available_languages(),
@@ -65,7 +65,7 @@ def test_ocr_cancel(fixtures):
 
 def test_missing_tessdata(monkeypatch, tmp_path):
     monkeypatch.setattr(ocr, "tessdata_candidates", lambda: [tmp_path])
-    with pytest.raises(BlattError, match="Sprachdaten"):
+    with pytest.raises(FuchsError, match="Sprachdaten"):
         ocr.tessdata_dir("deu+eng")
     assert ocr.available_languages() == []
 

@@ -8,9 +8,9 @@ from PySide6.QtGui import QGuiApplication
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QInputDialog
 
-from blatt.core import annotations as an
-from blatt.ui.main_window import MainWindow
-from blatt.ui.settings import Settings
+from pdfuchs.core import annotations as an
+from pdfuchs.ui.main_window import MainWindow
+from pdfuchs.ui.settings import Settings
 
 
 @pytest.fixture
@@ -78,7 +78,7 @@ def test_highlight_by_dragging_over_text(win, tab):
     assert kinds(tab) == ["Highlight"]
     with tab.session.lock:
         (info,) = an.list_annotations(tab.session.doc)
-    assert info.content.startswith("Blatt Testdokument")
+    assert info.content.startswith("PDFuchs Testdokument")
     assert info.author == win.settings.author
     assert tab.comments.count == 1
     win.act_undo.trigger()
@@ -122,12 +122,12 @@ def test_textbox_inline_editor(win, tab, qtbot):
     drag(tab, (100, 300), (300, 340))
     editor = tab.tools.editor
     assert editor is not None and editor.isVisible()
-    QTest.keyClicks(editor, "Hallo Blatt")
+    QTest.keyClicks(editor, "Hallo PDFuchs")
     QTest.keyClick(editor, Qt.Key.Key_Return, Qt.KeyboardModifier.ControlModifier)
     qtbot.waitUntil(lambda: kinds(tab) == ["FreeText"])
     with tab.session.lock:
         (info,) = an.list_annotations(tab.session.doc)
-    assert info.content == "Hallo Blatt"
+    assert info.content == "Hallo PDFuchs"
 
 
 def test_textbox_escape_cancels(win, tab, qtbot):
@@ -210,10 +210,10 @@ def test_tool_style_persists(win, tab, qtbot):
 def test_copy_selected_text(win, tab):
     win.set_tool("select")
     drag(tab, (75, 125), (250, 125))
-    assert tab.tools.selected_text.startswith("Blatt")
+    assert tab.tools.selected_text.startswith("PDFuchs")
     assert win.act_copy.isEnabled()
     win.act_copy.trigger()
-    assert QGuiApplication.clipboard().text().startswith("Blatt Testdokument")
+    assert QGuiApplication.clipboard().text().startswith("PDFuchs Testdokument")
 
 
 def test_comment_list_click_selects(win, tab):

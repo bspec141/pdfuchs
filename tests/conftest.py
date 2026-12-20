@@ -19,7 +19,7 @@ def fixtures() -> Path:
 @pytest.fixture(autouse=True)
 def isolated_config(tmp_path, monkeypatch):
     """Einstellungen nie ins echte %APPDATA% schreiben."""
-    monkeypatch.setenv("BLATT_CONFIG_DIR", str(tmp_path / "config"))
+    monkeypatch.setenv("PDFUCHS_CONFIG_DIR", str(tmp_path / "config"))
 
 
 @pytest.fixture
@@ -34,7 +34,7 @@ def update_server(tmp_path):
     t.start()
 
     def publish(version: str, payload: bytes, sha: str | None = None, prerelease=False):
-        name = f"Blatt-Setup-{version}.exe"
+        name = f"PDFuchs-Setup-{version}.exe"
         (root / name).write_bytes(payload)
         assets = [{"name": name, "browser_download_url": f"{base}/{name}", "size": len(payload)}]
         if sha is not None:

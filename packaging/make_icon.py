@@ -1,4 +1,4 @@
-"""Erzeugt packaging/blatt.ico aus dem Logo-SVG (mehrere Grössen, PNG-komprimiert)."""
+"""Erzeugt packaging/pdfuchs.ico aus dem Logo-SVG (mehrere Grössen, PNG-komprimiert)."""
 
 from __future__ import annotations
 
@@ -9,8 +9,8 @@ from pathlib import Path
 from PySide6.QtCore import QBuffer, QByteArray, QIODevice
 from PySide6.QtGui import QGuiApplication
 
-from blatt.ui.icons import render_svg
-from blatt.ui.theme import ACCENT
+from pdfuchs.ui.icons import render_svg
+from pdfuchs.ui.theme import ACCENT
 
 SIZES = (16, 24, 32, 48, 64, 128, 256)
 
@@ -35,7 +35,7 @@ def main() -> None:
         entries += struct.pack("<BBBBHHII", dim, dim, 0, 0, 1, 32, len(png), offset)
         blobs += png
         offset += len(png)
-    out = Path(__file__).parent / "blatt.ico"
+    out = Path(__file__).parent / "pdfuchs.ico"
     out.write_bytes(header + entries + blobs)
     print(f"geschrieben: {out}")
 

@@ -14,11 +14,11 @@ from PySide6.QtCore import QPoint, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QMessageBox
 
-from blatt.core import forms, ocr
-from blatt.core import security as sec
-from blatt.ui import security_dialogs as sd
-from blatt.ui.main_window import MainWindow
-from blatt.ui.settings import Settings
+from pdfuchs.core import forms, ocr
+from pdfuchs.core import security as sec
+from pdfuchs.ui import security_dialogs as sd
+from pdfuchs.ui.main_window import MainWindow
+from pdfuchs.ui.settings import Settings
 
 
 @pytest.fixture
@@ -165,11 +165,11 @@ def test_password_dialog_validation(qtbot):
     qtbot.addWidget(dlg)
     dlg.user_pw.setText("a")
     dlg.user_pw2.setText("b")
-    with pytest.raises(sec.BlattError, match="stimmen nicht"):
+    with pytest.raises(sec.FuchsError, match="stimmen nicht"):
         dlg.result_encryption()
     dlg.user_pw2.setText("a")
     dlg.perms["print"].setChecked(False)
-    with pytest.raises(sec.BlattError, match="Berechtigungs-Passwort"):
+    with pytest.raises(sec.FuchsError, match="Berechtigungs-Passwort"):
         dlg.result_encryption()
     assert not dlg.remove.isEnabled()
 

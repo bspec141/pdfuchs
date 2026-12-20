@@ -5,10 +5,10 @@ import time
 
 import pytest
 
-from blatt.core.document import open_document
-from blatt.core.errors import PasswordRequiredError, SaveError
-from blatt.core.pages import delete_pages, rotate_pages
-from blatt.core.session import DocumentSession
+from pdfuchs.core.document import open_document
+from pdfuchs.core.errors import PasswordRequiredError, SaveError
+from pdfuchs.core.pages import delete_pages, rotate_pages
+from pdfuchs.core.session import DocumentSession
 
 
 @pytest.fixture
@@ -131,7 +131,7 @@ def test_large_document_opens_quickly(fixtures):
 
 
 def test_save_subsets_added_fonts(fixtures, tmp_path):
-    from blatt.core import text_edit as te
+    from pdfuchs.core import text_edit as te
 
     session = DocumentSession.open(fixtures / "text.pdf")
     session.modify(

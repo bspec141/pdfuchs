@@ -7,8 +7,8 @@ import io
 import pymupdf
 import pytest
 
-from blatt.core import annotations as an
-from blatt.core import fill
+from pdfuchs.core import annotations as an
+from pdfuchs.core import fill
 
 
 @pytest.fixture
@@ -170,7 +170,7 @@ def test_broken_drawings_do_not_raise(monkeypatch, form):
 
 
 def test_freetext_umlaut_dots_are_not_clipped():
-    """MuPDF setzt die erste Zeile zu hoch; Blatt rückt sie nach unten (Ä, Ö, Ü)."""
+    """MuPDF setzt die erste Zeile zu hoch; PDFuchs rückt sie nach unten (Ä, Ö, Ü)."""
     doc = pymupdf.open()
     page = doc.new_page()
     xref = an.add_textbox(page, (50, 50, 300, 90), "Ägidius Öl", an.Style(fontsize=14))

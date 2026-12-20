@@ -4,12 +4,12 @@ import subprocess
 import sys
 import uuid
 
-from blatt import app
+from pdfuchs import app
 
 CLIENT = """
 import sys
 from PySide6.QtCore import QCoreApplication
-from blatt import app
+from pdfuchs import app
 qapp = QCoreApplication([])
 app._server_name = lambda: sys.argv[1]
 ok = app.send_to_running_instance(sys.argv[2:])
@@ -19,12 +19,12 @@ sys.exit(0 if ok else 3)
 
 def test_pdf_args_ignores_flags(tmp_path):
     p = tmp_path / "x.pdf"
-    assert app.pdf_args(["blatt.exe", "--foo", str(p)]) == [str(p.resolve())]
+    assert app.pdf_args(["pdfuchs.exe", "--foo", str(p)]) == [str(p.resolve())]
 
 
 def test_single_instance_handoff_from_second_process(qtbot, monkeypatch):
-    """Eine zweite Blatt-Instanz (echter zweiter Prozess) übergibt ihre Dateien."""
-    name = f"blatt-test-{uuid.uuid4().hex}"
+    """Eine zweite PDFuchs-Instanz (echter zweiter Prozess) übergibt ihre Dateien."""
+    name = f"pdfuchs-test-{uuid.uuid4().hex}"
     monkeypatch.setattr(app, "_server_name", lambda: name)
     received: list[list[str]] = []
     server = app.start_server(received.append)
@@ -41,5 +41,5 @@ def test_single_instance_handoff_from_second_process(qtbot, monkeypatch):
 
 
 def test_no_running_instance(qtbot, monkeypatch):
-    monkeypatch.setattr(app, "_server_name", lambda: f"blatt-none-{uuid.uuid4().hex}")
+    monkeypatch.setattr(app, "_server_name", lambda: f"pdfuchs-none-{uuid.uuid4().hex}")
     assert not app.send_to_running_instance(["C:/a.pdf"], timeout_ms=200)

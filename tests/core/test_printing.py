@@ -3,7 +3,7 @@ from __future__ import annotations
 import pymupdf
 import pytest
 
-from blatt.core.printing import (
+from pdfuchs.core.printing import (
     MAX_PRINT_DPI,
     MIN_PRINT_DPI,
     Scaling,

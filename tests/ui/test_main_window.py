@@ -7,13 +7,13 @@ from PySide6.QtCore import QMimeData, QPointF, Qt, QUrl
 from PySide6.QtGui import QDropEvent
 from PySide6.QtWidgets import QApplication, QMessageBox
 
-from blatt.core.errors import BlattError
-from blatt.ui.command_palette import CommandPalette, matches
-from blatt.ui.document_tab import DocumentTab
-from blatt.ui.icons import available_icons, render_svg
-from blatt.ui.main_window import MainWindow
-from blatt.ui.settings import Settings
-from blatt.ui.theme import DARK, LIGHT
+from pdfuchs.core.errors import FuchsError
+from pdfuchs.ui.command_palette import CommandPalette, matches
+from pdfuchs.ui.document_tab import DocumentTab
+from pdfuchs.ui.icons import available_icons, render_svg
+from pdfuchs.ui.main_window import MainWindow
+from pdfuchs.ui.settings import Settings
+from pdfuchs.ui.theme import DARK, LIGHT
 
 
 @pytest.fixture
@@ -118,14 +118,14 @@ def test_open_encrypted_asks_password(win, copy_pdf, monkeypatch):
         calls.append(wrong)
         return next(answers)
 
-    monkeypatch.setattr("blatt.ui.main_window.ask_password", fake_ask)
+    monkeypatch.setattr("pdfuchs.ui.main_window.ask_password", fake_ask)
     (tab,) = win.open_paths([copy_pdf("encrypted.pdf")])
     assert calls == [False, True]
     assert tab.session.page_count == 1
 
 
 def test_open_encrypted_cancel(win, copy_pdf, monkeypatch):
-    monkeypatch.setattr("blatt.ui.main_window.ask_password", lambda *a, **k: None)
+    monkeypatch.setattr("pdfuchs.ui.main_window.ask_password", lambda *a, **k: None)
     assert win.open_paths([copy_pdf("encrypted.pdf")]) == []
 
 
@@ -145,7 +145,7 @@ def test_delete_undo_redo_and_save(win, copy_pdf, monkeypatch):
     win.act_save.trigger()
     assert not tab.session.dirty
     assert win.tabs.tabText(0) == "text.pdf"
-    from blatt.core.document import open_document
+    from pdfuchs.core.document import open_document
 
     d = open_document(p)
     assert d.page_count == 2
@@ -315,7 +315,7 @@ def test_search_no_hits(win, copy_pdf, qtbot):
 
 
 def test_extract_and_split(win, copy_pdf, tmp_path, monkeypatch):
-    from blatt.core import pages as page_ops
+    from pdfuchs.core import pages as page_ops
 
     (tab,) = win.open_paths([copy_pdf("text.pdf")])
     with tab.session.lock:
@@ -343,5 +343,5 @@ def test_palette_matches():
     assert not matches("speichern", "Ansicht: Zoom")
 
 
-def test_unexpected_error_is_blatt_error():
-    assert issubclass(BlattError, Exception)
+def test_unexpected_error_is_fuchs_error():
+    assert issubclass(FuchsError, Exception)

@@ -1,7 +1,7 @@
 ﻿# Drittlizenzen
 
-Blatt selbst steht unter der GNU Affero General Public License v3.0 (siehe `LICENSE`).
-Blatt nutzt und verteilt im Installer folgende Komponenten:
+PDFuchs selbst steht unter der GNU Affero General Public License v3.0 (siehe `LICENSE`).
+PDFuchs nutzt und verteilt im Installer folgende Komponenten:
 
 | Komponente | Zweck | Lizenz | Quelle |
 |---|---|---|---|
@@ -20,5 +20,5 @@ Blatt nutzt und verteilt im Installer folgende Komponenten:
 Qt/PySide6 wird als dynamisch gelinkte Bibliothek (DLLs im Installationsordner) mitgeliefert;
 gemäss LGPL-3.0 können diese Dateien durch eigene, kompatible Builds ersetzt werden.
 
-Die Icons und das Logo von Blatt wurden für dieses Projekt neu gezeichnet und stehen unter
-derselben Lizenz wie Blatt.
+Die Icons und das Logo von PDFuchs wurden für dieses Projekt neu gezeichnet und stehen unter
+derselben Lizenz wie PDFuchs.

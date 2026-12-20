@@ -8,9 +8,9 @@ from PySide6.QtCore import QMimeData, QPointF, Qt, QUrl
 from PySide6.QtGui import QDropEvent
 from PySide6.QtWidgets import QFileDialog, QMessageBox
 
-from blatt.ui import convert_dialogs as cd
-from blatt.ui.main_window import MainWindow
-from blatt.ui.settings import Settings
+from pdfuchs.ui import convert_dialogs as cd
+from pdfuchs.ui.main_window import MainWindow
+from pdfuchs.ui.settings import Settings
 
 
 @pytest.fixture

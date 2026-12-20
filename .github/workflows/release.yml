@@ -38,17 +38,17 @@ jobs:
             Invoke-WebRequest "https://github.com/tesseract-ocr/tessdata_fast/raw/main/$lang.traineddata" `
               -OutFile "packaging\tesseract\tessdata\$lang.traineddata"
           }
-          $env:BLATT_TESSDATA = "packaging\tesseract\tessdata"
-          python -c "import pymupdf; from blatt.core import ocr; d = pymupdf.open('tests/fixtures/scan.pdf'); assert ocr.ocr_document(d) > 5; print('OCR ok')"
+          $env:PDFUCHS_TESSDATA = "packaging\tesseract\tessdata"
+          python -c "import pymupdf; from pdfuchs.core import ocr; d = pymupdf.open('tests/fixtures/scan.pdf'); assert ocr.ocr_document(d) > 5; print('OCR ok')"
 
       - name: PyInstaller
-        run: pyinstaller packaging/blatt.spec --noconfirm
+        run: pyinstaller packaging/pdfuchs.spec --noconfirm
 
       - name: Selbsttest der gebündelten App
         shell: pwsh
         run: |
           $out = Join-Path $env:RUNNER_TEMP "selftest.txt"
-          $p = Start-Process -FilePath "dist\Blatt\Blatt.exe" -ArgumentList "--selftest", "`"$out`"" -Wait -PassThru
+          $p = Start-Process -FilePath "dist\PDFuchs\PDFuchs.exe" -ArgumentList "--selftest", "`"$out`"" -Wait -PassThru
           Get-Content $out
           if ($p.ExitCode -ne 0) { throw "Selbsttest fehlgeschlagen" }
 
@@ -66,13 +66,24 @@ jobs:
       - name: Prüfsumme
         shell: pwsh
         run: |
-          $f = Get-ChildItem packaging\Output\*.exe
+          $f = Get-ChildItem packaging\Output\PDFuchs-Setup-*.exe
           $h = (Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLower()
           "$h  $($f.Name)" | Out-File -Encoding ascii -NoNewline "$($f.FullName).sha256"
 
+      # Übergang von „Blatt“: installierte Blatt-Versionen (≤ 1.2) suchen nach
+      # „Blatt-Setup-*.exe“. Derselbe Installer unter dem alten Namen bringt sie auf PDFuchs.
+      - name: Installer auch unter altem Namen (Blatt-Update)
+        shell: pwsh
+        run: |
+          $f = Get-ChildItem packaging\Output\PDFuchs-Setup-*.exe
+          $legacy = Join-Path $f.DirectoryName ($f.Name -replace '^PDFuchs-', 'Blatt-')
+          Copy-Item $f.FullName $legacy
+          $h = (Get-FileHash $legacy -Algorithm SHA256).Hash.ToLower()
+          "$h  $(Split-Path $legacy -Leaf)" | Out-File -Encoding ascii -NoNewline "$legacy.sha256"
+
       - uses: actions/upload-artifact@v5
         with:
-          name: Blatt-Setup-${{ steps.ver.outputs.version }}
+          name: PDFuchs-Setup-${{ steps.ver.outputs.version }}
           path: packaging/Output/*
 
       - name: GitHub Release
@@ -81,6 +92,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
-          $files = (Get-ChildItem packaging\Output\Blatt-Setup-*).FullName
+          $files = (Get-ChildItem packaging\Output\*-Setup-*).FullName
           gh release create "$env:GITHUB_REF_NAME" @files `
-            --title "Blatt ${{ steps.ver.outputs.version }}" --generate-notes
+            --title "PDFuchs ${{ steps.ver.outputs.version }}" --generate-notes

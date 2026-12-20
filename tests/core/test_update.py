@@ -4,7 +4,7 @@ import hashlib
 
 import pytest
 
-from blatt.core.update import (
+from pdfuchs.core.update import (
     UpdateError,
     check_for_update,
     cleanup_old_installers,
@@ -75,7 +75,26 @@ def test_release_without_installer():
 
 
 def test_cleanup(tmp_path):
-    (tmp_path / "Blatt-Setup-1.0.0.exe").write_bytes(b"a")
-    (tmp_path / "Blatt-Setup-1.1.0.exe").write_bytes(b"b")
-    cleanup_old_installers(tmp_path, keep="Blatt-Setup-1.1.0.exe")
-    assert [p.name for p in tmp_path.iterdir()] == ["Blatt-Setup-1.1.0.exe"]
+    (tmp_path / "PDFuchs-Setup-1.0.0.exe").write_bytes(b"a")
+    (tmp_path / "PDFuchs-Setup-1.1.0.exe").write_bytes(b"b")
+    cleanup_old_installers(tmp_path, keep="PDFuchs-Setup-1.1.0.exe")
+    assert [p.name for p in tmp_path.iterdir()] == ["PDFuchs-Setup-1.1.0.exe"]
+
+
+def test_release_picks_pdfuchs_installer_not_legacy_copy():
+    asset = "https://example.invalid/{}"
+    data = {
+        "tag_name": "v1.3.0",
+        "assets": [
+            {"name": n, "browser_download_url": asset.format(n), "size": 5}
+            for n in (
+                "Blatt-Setup-1.3.0.exe",
+                "Blatt-Setup-1.3.0.exe.sha256",
+                "PDFuchs-Setup-1.3.0.exe",
+                "PDFuchs-Setup-1.3.0.exe.sha256",
+            )
+        ],
+    }
+    info = parse_release(data)
+    assert info.installer_name == "PDFuchs-Setup-1.3.0.exe"
+    assert info.sha256_url.endswith("PDFuchs-Setup-1.3.0.exe.sha256")

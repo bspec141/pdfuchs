@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import pytest
 
-from blatt import selftest
-from blatt.core import ocr
+from pdfuchs import selftest
+from pdfuchs.core import ocr
 
 
 @pytest.mark.skipif("deu" not in ocr.available_languages(), reason="Sprachdaten fehlen")

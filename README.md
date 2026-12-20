@@ -1,19 +1,29 @@
-# Blatt
+# PDFuchs
 
 **Freier, quelloffener PDF-Editor für Windows.** Ohne Paywall, ohne Wasserzeichen, ohne Telemetrie.
 
-![Blatt im dunklen Theme](docs/screenshots/document-dark.png)
+![PDFuchs im dunklen Theme](docs/screenshots/document-dark.png)
 
 <details>
 <summary>Weitere Screenshots</summary>
 
-![Formular ausfüllen: Blatt erkennt die Kästchen selbst](docs/screenshots/fill-dark.png)
+![Formular ausfüllen: PDFuchs erkennt die Kästchen selbst](docs/screenshots/fill-dark.png)
 ![Text direkt im PDF bearbeiten](docs/screenshots/edit-text-dark.png)
 ![Helles Theme](docs/screenshots/document-light.png)
 ![Volltextsuche](docs/screenshots/search-dark.png)
 ![Startseite](docs/screenshots/start-dark.png)
 
 </details>
+
+## Neu in 1.3: Blatt heisst jetzt PDFuchs
+
+Neuer Name, neues Fuchs-Logo, sonst bleibt alles gleich. Eine installierte Blatt-Version
+aktualisiert sich wie gewohnt automatisch auf PDFuchs:
+
+- Einstellungen, zuletzt geöffnete Dateien und eigene Stempel werden übernommen.
+- Wer Blatt als Standard-App für PDFs gewählt hatte, muss nichts tun: PDFs öffnen danach
+  direkt in PDFuchs.
+- Programmordner, Startmenü-Eintrag und Desktop-Symbol von Blatt werden ersetzt.
 
 ## Neu in 1.2
 
@@ -27,21 +37,21 @@
 
 ## Neu in 1.1
 
-- **Ausfüllen (F):** Blatt erkennt in normalen, „flachen“ PDFs selbst, wo etwas hingehört –
+- **Ausfüllen (F):** PDFuchs erkennt in normalen, „flachen“ PDFs selbst, wo etwas hingehört –
   Kästchen, Schreiblinien, Unterstrich-Reihen (`____`), Tabellenzellen, hinterlegte Felder,
   Ankreuzfelder und Zeichenkästchen (z. B. fürs Geburtsdatum). Hineinklicken, tippen,
   Tab/Enter springt weiter. Die Werte werden als echte Formularfelder gespeichert, passend
-  zentriert und in passender Grösse. Beim Öffnen eines Formulars bietet Blatt das an.
+  zentriert und in passender Grösse. Beim Öffnen eines Formulars bietet PDFuchs das an.
 - **Text genau dort, wo du klickst:** neuer Text beginnt exakt an der Klickstelle; ein Klick in
   ein leeres Kästchen öffnet nicht mehr versehentlich den Absatz daneben.
-- **Neues Design:** Blatt-Rot als Akzent, aufgeräumter, mit Begrüssung und Tipps auf der
+- **Neues Design:** Fuchs-Rot als Akzent, aufgeräumter, mit Begrüssung und Tipps auf der
   Startseite.
 - Korrigiert: Bei Textfeld-Kommentaren wurden die Punkte von Ä, Ö, Ü abgeschnitten; offene
   Eingaben gingen beim Scrollen oder Ändern der Fenstergrösse verloren.
 
 ## Stand
 
-Blatt wird in Phasen gebaut. Die Liste zeigt, was bereits funktioniert (✅) und was geplant ist.
+PDFuchs wird in Phasen gebaut. Die Liste zeigt, was bereits funktioniert (✅) und was geplant ist.
 
 - ✅ **Phase 0 – Grundgerüst:** eigenes Design mit dunklem und hellem Theme, eigene Icons,
   Fehlerbehandlung beim Öffnen beschädigter oder geschützter PDFs, CI, Installer-Build
@@ -51,7 +61,7 @@ Blatt wird in Phasen gebaut. Die Liste zeigt, was bereits funktioniert (✅) und
   per Drag verschieben, drehen, extrahieren, zuschneiden; PDFs zusammenführen und teilen;
   Rückgängig/Wiederholen; Befehlspalette (Ctrl+K); passwortgeschützte PDFs öffnen;
   flüssig auch bei 500+ Seiten (Rendering im Hintergrund, nur sichtbare Seiten)
-- ✅ **Als Standard-PDF-App nutzbar:** der Installer registriert Blatt für .pdf; Doppelklick auf
+- ✅ **Als Standard-PDF-App nutzbar:** der Installer registriert PDFuchs für .pdf; Doppelklick auf
   weitere PDFs öffnet sie als Tab im laufenden Fenster
 - ✅ **Automatische Updates:** sucht beim Start nach einer neuen Version, lädt sie im Hintergrund
   (SHA-256-geprüft) und installiert sie auf Wunsch mit einem Klick (abschaltbar im Hilfe-Menü)
@@ -67,7 +77,7 @@ Blatt wird in Phasen gebaut. Die Liste zeigt, was bereits funktioniert (✅) und
   Formulare ausfüllen, Felder anlegen (Text, Kontrollkästchen, Optionsfeld, Auswahlliste,
   Signaturfeld), Formular reduzieren.
   *Grenzen beim Bearbeiten:* nachfolgender Inhalt verschiebt sich nicht, gemischte
-  Formatierung in einem Absatz wird vereinheitlicht, fehlt die Originalschrift, nimmt Blatt eine
+  Formatierung in einem Absatz wird vereinheitlicht, fehlt die Originalschrift, nimmt PDFuchs eine
   ähnliche Windows-Schrift (wird angezeigt)
 - ✅ **Phase 4 – Sicherheit & OCR:** echtes Schwärzen (Rahmen ziehen oder Begriffe/E-Mail/
   Telefon/IBAN/Datum suchen – Text, Bildpixel und Grafik werden aus der Datei entfernt),
@@ -76,7 +86,7 @@ Blatt wird in Phasen gebaut. Die Liste zeigt, was bereits funktioniert (✅) und
   Signaturen nacheinander) und Signaturprüfung, Texterkennung (deu+eng) im Hintergrund als
   unsichtbare, durchsuchbare Textebene.
   *Hinweise:* Änderungen an einem signierten Dokument machen beim Speichern die Signatur
-  ungültig (Blatt warnt und bietet „Als Kopie speichern“ an); die Signaturprüfung läuft offline
+  ungültig (PDFuchs warnt und bietet „Als Kopie speichern“ an); die Signaturprüfung läuft offline
   ohne Sperrlisten-Abfrage
 - ✅ **Phase 5 – Konvertieren & Werkzeuge:** PDF → PNG/JPG/TIFF (auch mehrseitiges TIFF),
   Bilder → PDF (Bilder einfach ins Fenster ziehen), PDF → Text, Komprimieren mit wählbarer
@@ -103,32 +113,32 @@ Blatt wird in Phasen gebaut. Die Liste zeigt, was bereits funktioniert (✅) und
 
 ## Installation
 
-Den aktuellen Installer `Blatt-Setup-x.y.z.exe` gibt es unter
-[Releases](https://github.com/bspec141/blatt/releases). Der Installer ist nicht code-signiert;
+Den aktuellen Installer `PDFuchs-Setup-x.y.z.exe` gibt es unter
+[Releases](https://github.com/bspec141/pdfuchs/releases). Der Installer ist nicht code-signiert;
 Windows SmartScreen zeigt deshalb beim ersten Start eine Warnung („Weitere Informationen“ →
 „Trotzdem ausführen“).
 
-### Blatt als Standard-App für PDFs
+### PDFuchs als Standard-App für PDFs
 
 Windows erlaubt Programmen nicht, sich selbst als Standard einzutragen. So geht es:
 
-1. Im Installer das Häkchen „Blatt als PDF-Programm registrieren“ aktiviert lassen.
-2. Am Ende „Jetzt Blatt als Standard-App für PDFs festlegen“ anhaken – die Windows-Einstellungen
-   öffnen sich direkt bei Blatt.
-3. Bei „.pdf“ auf Blatt umstellen.
+1. Im Installer das Häkchen „PDFuchs als PDF-Programm registrieren“ aktiviert lassen.
+2. Am Ende „Jetzt PDFuchs als Standard-App für PDFs festlegen“ anhaken – die Windows-Einstellungen
+   öffnen sich direkt bei PDFuchs.
+3. Bei „.pdf“ auf PDFuchs umstellen.
 
-Später geht das jederzeit über **Datei → Als Standard-PDF-App festlegen …** in Blatt.
+Später geht das jederzeit über **Datei → Als Standard-PDF-App festlegen …** in PDFuchs.
 
 ## Aus dem Quellcode starten
 
 Voraussetzung: Python 3.12 (64 Bit).
 
 ```powershell
-git clone https://github.com/bspec141/blatt.git
-cd blatt
+git clone https://github.com/bspec141/pdfuchs.git
+cd pdfuchs
 py -3.12 -m venv .venv
 .\.venv\Scripts\python -m pip install -e ".[dev]"
-.\.venv\Scripts\python -m blatt
+.\.venv\Scripts\python -m pdfuchs
 ```
 
 ## Tests und Lint
@@ -149,9 +159,9 @@ in PyMuPDF eingebaute Tesseract-Engine; die Sprachdaten `deu.traineddata` und `e
 `packaging/tesseract/tessdata` (für den Installer) bzw. `.tessdata` (für Entwicklung und Tests).
 
 ```powershell
-.\.venv\Scripts\pyinstaller packaging/blatt.spec --noconfirm
-iscc /DAppVersion=1.2.0 packaging\installer.iss
-.\dist\Blatt\Blatt.exe --selftest selftest.txt   # prüft OCR, Signatur usw. im Bundle
+.\.venv\Scripts\pyinstaller packaging/pdfuchs.spec --noconfirm
+iscc /DAppVersion=1.3.0 packaging\installer.iss
+.\dist\PDFuchs\PDFuchs.exe --selftest selftest.txt   # prüft OCR, Signatur usw. im Bundle
 ```
 
 Der Installer liegt danach in `packaging\Output\`. Ein Tag `v*` baut ihn automatisch per
@@ -159,8 +169,8 @@ GitHub Actions und hängt ihn an ein Release.
 
 ## Architektur
 
-- `src/blatt/core/` – PDF-Logik auf Basis von PyMuPDF, ohne Qt; vollständig mit pytest getestet
-- `src/blatt/ui/` – Oberfläche mit PySide6, ruft nur `blatt.core` auf
+- `src/pdfuchs/core/` – PDF-Logik auf Basis von PyMuPDF, ohne Qt; vollständig mit pytest getestet
+- `src/pdfuchs/ui/` – Oberfläche mit PySide6, ruft nur `pdfuchs.core` auf
 - `tests/` – Tests für core (mit echten PDFs) und Smoke-Tests der Oberfläche (pytest-qt)
 - `packaging/` – PyInstaller-Spec, Inno-Setup-Skript, App-Icon
 - `tools/screenshots.py` – erzeugt die Screenshots in `docs/screenshots`
