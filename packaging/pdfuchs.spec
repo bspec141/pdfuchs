@@ -16,7 +16,7 @@ if tesseract.is_dir():
     datas.append((str(tesseract), "tesseract"))
 
 a = Analysis(
-    [str(ROOT / "packaging" / "run_blatt.py")],
+    [str(ROOT / "packaging" / "run_pdfuchs.py")],
     pathex=[str(ROOT / "src")],
     datas=datas,
     hiddenimports=[],
