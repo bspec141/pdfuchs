@@ -12,5 +12,11 @@ def test_selftest_passes(tmp_path):
     assert selftest.run(out) == 0
     text = out.read_text(encoding="utf-8")
     assert text.strip().endswith("ERGEBNIS: OK")
-    for part in ("OCR ok", "Signieren und Prüfen ok", "Text bearbeiten ok", "Formular-Erkennung"):
+    for part in (
+        "OCR ok",
+        "Signieren und Prüfen ok",
+        "Text bearbeiten ok",
+        "Formular-Erkennung",
+        "Drucken ok",
+    ):
         assert part in text

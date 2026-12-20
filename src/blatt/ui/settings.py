@@ -105,6 +105,33 @@ class Settings:
     def auto_update(self, value: bool) -> None:
         self._set("update/auto", "true" if value else "false")
 
+    # ---- Drucken ----------------------------------------------------------------
+
+    @property
+    def print_scaling(self) -> str:
+        value = str(self._s.value("print/scaling", "fit"))
+        return value if value in ("fit", "shrink", "actual") else "fit"
+
+    @print_scaling.setter
+    def print_scaling(self, value: str) -> None:
+        self._set("print/scaling", value)
+
+    @property
+    def print_annots(self) -> bool:
+        return str(self._s.value("print/annots", "true")).lower() == "true"
+
+    @print_annots.setter
+    def print_annots(self, value: bool) -> None:
+        self._set("print/annots", "true" if value else "false")
+
+    @property
+    def print_auto_rotate(self) -> bool:
+        return str(self._s.value("print/auto_rotate", "true")).lower() == "true"
+
+    @print_auto_rotate.setter
+    def print_auto_rotate(self, value: bool) -> None:
+        self._set("print/auto_rotate", "true" if value else "false")
+
     # ---- Werkzeuge / Autor ------------------------------------------------------
 
     @property

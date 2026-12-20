@@ -2,7 +2,8 @@
 
 Prüft ohne Oberfläche, ob alle Bausteine im Installer-Bundle funktionieren: Rendern,
 Text bearbeiten, OCR mit den mitgelieferten Sprachdaten, Signieren/Prüfen (pyHanko),
-Verschlüsselung, Komprimieren, TIFF, Vergleich und Formular-Erkennung.
+Verschlüsselung, Komprimieren, TIFF, Vergleich, Formular-Erkennung und Drucken
+(in eine PDF-Datei, ohne echten Drucker).
 Wird im Release-Workflow ausgeführt.
 """
 
@@ -152,6 +153,35 @@ def _check_fill(log) -> None:
     log("Formular-Erkennung und Ausfüllen ok")
 
 
+def _check_print(log, tmp: Path) -> None:
+    import pymupdf
+    from PySide6.QtPrintSupport import QPrinter, QPrinterInfo
+    from PySide6.QtWidgets import QApplication
+
+    from blatt.core.session import DocumentSession
+    from blatt.ui.printing import PrintOptions, paint_document
+
+    # QApplication (nicht QGuiApplication), damit danach auch Widgets funktionieren
+    _app = QApplication.instance() or QApplication(["blatt-selftest"])
+    src = pymupdf.open()
+    src.new_page().draw_rect((0, 0, 595, 421), color=(0, 0, 0), fill=(0, 0, 0))
+    src.new_page(width=842, height=595).insert_text((72, 72), "Quer", fontsize=40)
+    session = DocumentSession.from_bytes(src.tobytes(), name="druck.pdf")
+    out = tmp / "druck.pdf"
+    printer = QPrinter(QPrinter.PrinterMode.HighResolution)
+    printer.setOutputFormat(QPrinter.OutputFormat.PdfFormat)
+    printer.setOutputFileName(str(out))
+    printer.setResolution(150)
+    assert paint_document(printer, session, [0, 1], PrintOptions()) == 2
+    with pymupdf.open(out) as printed:
+        assert len(printed) == 2
+        pix = printed[0].get_pixmap(dpi=20)
+        dark = sum(1 for i in range(0, len(pix.samples), 3) if pix.samples[i] < 128)
+        assert dark > pix.width * pix.height * 0.3, dark
+    names = QPrinterInfo.availablePrinterNames()
+    log(f"Drucken ok ({len(names)} Drucker gefunden)")
+
+
 def run(target: Path) -> int:
     lines: list[str] = []
     ok = True
@@ -172,6 +202,7 @@ def run(target: Path) -> int:
             _check_encryption,
             lambda lg: _check_convert(lg, tmp),
             _check_fill,
+            lambda lg: _check_print(lg, tmp),
         ):
             try:
                 check(log)

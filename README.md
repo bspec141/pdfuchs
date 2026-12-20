@@ -15,6 +15,16 @@
 
 </details>
 
+## Neu in 1.2
+
+- **Drucken (Ctrl+P):** über *Datei → Drucken*, den Drucker-Knopf in der Werkzeugleiste oder
+  Ctrl+P, mit dem normalen Windows-Druckdialog (Drucker, Seitenbereich, aktuelle Seite,
+  markierte Thumbnails, Kopien, Papier). Gedruckt wird, was du siehst: mit Kommentaren,
+  Stempeln, ausgefüllten Feldern und noch nicht gespeicherten Änderungen.
+- **Druckvorschau (Ctrl+Shift+P)** und Druck-Einstellungen: an Papier anpassen, nur zu grosse
+  Seiten verkleinern oder Originalgrösse; Querformat-Seiten automatisch drehen; Kommentare
+  mitdrucken oder weglassen.
+
 ## Neu in 1.1
 
 - **Ausfüllen (F):** Blatt erkennt in normalen, „flachen“ PDFs selbst, wo etwas hingehört –
@@ -87,6 +97,7 @@ Blatt wird in Phasen gebaut. Die Liste zeigt, was bereits funktioniert (✅) und
   klicken.
 - **Kommentieren:** Hervorheben, Notiz, Textfeld, Freihand, Formen, Stempel und Messen sind in der
   Werkzeugleiste; Eigenschaften (Farbe, Deckkraft, Linie) rechts im Panel.
+- **Drucken:** Ctrl+P oder Drucker-Knopf → normaler Windows-Druckdialog. Vorschau mit Ctrl+Shift+P.
 - **Alles andere** steckt in den Menüs – oder einfach **Ctrl+K** drücken und den Befehl tippen.
 - **Rückgängig/Wiederholen** (Ctrl+Z/Ctrl+Y) gilt für jede Änderung bis zum Schliessen.
 
@@ -139,7 +150,7 @@ in PyMuPDF eingebaute Tesseract-Engine; die Sprachdaten `deu.traineddata` und `e
 
 ```powershell
 .\.venv\Scripts\pyinstaller packaging/blatt.spec --noconfirm
-iscc /DAppVersion=1.1.0 packaging\installer.iss
+iscc /DAppVersion=1.2.0 packaging\installer.iss
 .\dist\Blatt\Blatt.exe --selftest selftest.txt   # prüft OCR, Signatur usw. im Bundle
 ```
 

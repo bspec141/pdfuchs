@@ -62,6 +62,7 @@ from blatt.ui.document_dialogs import FlattenDialog, HeaderFooterDialog, Waterma
 from blatt.ui.document_tab import DocumentTab
 from blatt.ui.icons import icon, render_svg
 from blatt.ui.page_view import ZOOM_STEPS
+from blatt.ui.printing import PrintActionsMixin
 from blatt.ui.security_actions import SecurityActionsMixin
 from blatt.ui.settings import Settings
 from blatt.ui.theme import Theme, apply_theme, get_theme
@@ -181,7 +182,7 @@ class StartPage(QWidget):
         self.greeting.setText(greeting())
 
 
-class MainWindow(SecurityActionsMixin, ConvertActionsMixin, QMainWindow):
+class MainWindow(SecurityActionsMixin, ConvertActionsMixin, PrintActionsMixin, QMainWindow):
     def __init__(self, settings: Settings | None = None) -> None:
         super().__init__()
         self.settings = settings or Settings()
@@ -271,6 +272,10 @@ class MainWindow(SecurityActionsMixin, ConvertActionsMixin, QMainWindow):
         self.act_save = A("Datei", "&Speichern", self.save, QKeySequence.StandardKey.Save, "save")
         self.act_save_as = A("Datei", "Speichern &unter …", self.save_as, "Ctrl+Shift+S")
         self.act_close_tab = A("Datei", "Tab s&chliessen", self.close_current_tab, "Ctrl+W")
+        self.act_print = A(
+            "Datei", "&Drucken …", self.print_document, QKeySequence.StandardKey.Print, "print"
+        )
+        self.act_print_preview = A("Datei", "Druck&vorschau …", self.print_preview, "Ctrl+Shift+P")
         self.act_default_app = A(
             "Datei", "Als Standard-PDF-App festlegen …", self.make_default_app, None, "default-app"
         )
@@ -527,6 +532,8 @@ class MainWindow(SecurityActionsMixin, ConvertActionsMixin, QMainWindow):
         m.addSeparator()
         m.addActions([self.act_save, self.act_save_as])
         m.addSeparator()
+        m.addActions([self.act_print, self.act_print_preview])
+        m.addSeparator()
         m.addAction(self.act_close_tab)
         m.addSeparator()
         em = m.addMenu("&Exportieren")
@@ -643,7 +650,7 @@ class MainWindow(SecurityActionsMixin, ConvertActionsMixin, QMainWindow):
         tb.setFloatable(False)
         tb.setIconSize(QSize(20, 20))
         tb.setContextMenuPolicy(Qt.ContextMenuPolicy.PreventContextMenu)
-        tb.addActions([self.act_open, self.act_save])
+        tb.addActions([self.act_open, self.act_save, self.act_print])
         tb.addSeparator()
         tb.addActions([self.act_undo, self.act_redo])
         tb.addSeparator()
@@ -784,6 +791,8 @@ class MainWindow(SecurityActionsMixin, ConvertActionsMixin, QMainWindow):
         has = tab is not None
         for act in (
             self.act_save_as,
+            self.act_print,
+            self.act_print_preview,
             self.act_close_tab,
             self.act_find,
             self.act_zoom_in,
@@ -1448,6 +1457,9 @@ class MainWindow(SecurityActionsMixin, ConvertActionsMixin, QMainWindow):
         self.settings.ocr_language = v["ocr_language"]
         self.act_auto_update.setChecked(v["auto_update"])
         self.settings.auto_update = v["auto_update"]
+        self.settings.print_scaling = v["print_scaling"]
+        self.settings.print_annots = v["print_annots"]
+        self.settings.print_auto_rotate = v["print_auto_rotate"]
         self.start_page.set_recent(self.settings.recent_files)
         self.statusBar().showMessage("Einstellungen gespeichert", 3000)
 

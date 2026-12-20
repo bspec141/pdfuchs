@@ -79,6 +79,22 @@ class SettingsDialog(QDialog):
             self.ocr_lang.setEnabled(False)
             of.addRow(QLabel("Sprachdaten fehlen – bitte Blatt neu installieren."))
 
+        # Drucken
+        self.print_scaling = QComboBox()
+        self.print_scaling.addItem("An Papier anpassen", "fit")
+        self.print_scaling.addItem("Nur zu grosse Seiten verkleinern", "shrink")
+        self.print_scaling.addItem("Originalgrösse", "actual")
+        self.print_scaling.setCurrentIndex(self.print_scaling.findData(settings.print_scaling))
+        self.print_annots = QCheckBox("Kommentare, Stempel und Formularwerte mitdrucken")
+        self.print_annots.setChecked(settings.print_annots)
+        self.print_rotate = QCheckBox("Querformat-Seiten automatisch drehen")
+        self.print_rotate.setChecked(settings.print_auto_rotate)
+        print_box = QGroupBox("Drucken")
+        pf = QFormLayout(print_box)
+        pf.addRow("Seitengrösse", self.print_scaling)
+        pf.addRow("", self.print_annots)
+        pf.addRow("", self.print_rotate)
+
         # Updates & Dateien
         self.auto_update = QCheckBox("Beim Start automatisch nach Updates suchen und laden")
         self.auto_update.setChecked(settings.auto_update)
@@ -116,6 +132,7 @@ class SettingsDialog(QDialog):
         lay.addWidget(view)
         lay.addWidget(comments)
         lay.addWidget(ocr_box)
+        lay.addWidget(print_box)
         lay.addWidget(misc)
         lay.addWidget(box)
         self.resize(560, self.sizeHint().height())
@@ -134,4 +151,7 @@ class SettingsDialog(QDialog):
             "author": self.author.text().strip(),
             "ocr_language": self.ocr_lang.currentData() or self.settings.ocr_language,
             "auto_update": self.auto_update.isChecked(),
+            "print_scaling": self.print_scaling.currentData(),
+            "print_annots": self.print_annots.isChecked(),
+            "print_auto_rotate": self.print_rotate.isChecked(),
         }
