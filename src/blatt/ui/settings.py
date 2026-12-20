@@ -92,3 +92,13 @@ class Settings:
     @show_properties.setter
     def show_properties(self, value: bool) -> None:
         self._set("view/properties", "true" if value else "false")
+
+    # ---- Updates ----------------------------------------------------------------
+
+    @property
+    def auto_update(self) -> bool:
+        return str(self._s.value("update/auto", "true")).lower() == "true"
+
+    @auto_update.setter
+    def auto_update(self, value: bool) -> None:
+        self._set("update/auto", "true" if value else "false")

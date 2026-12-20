@@ -79,3 +79,14 @@ Root: HKA; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueNa
 Filename: "ms-settings:defaultapps?registeredAppMachine=Blatt"; Description: "{cm:MakeDefault}"; Flags: shellexec postinstall skipifsilent nowait; Tasks: assocpdf; Check: IsAdminInstallMode
 Filename: "ms-settings:defaultapps?registeredAppUser=Blatt"; Description: "{cm:MakeDefault}"; Flags: shellexec postinstall skipifsilent nowait; Tasks: assocpdf; Check: not IsAdminInstallMode
 Filename: "{app}\Blatt.exe"; Description: "{cm:LaunchProgram,Blatt}"; Flags: nowait postinstall skipifsilent
+; Nach einem automatischen Update (still, /UPDATE=1) Blatt wieder starten
+Filename: "{app}\Blatt.exe"; Flags: nowait; Check: IsUpdate
+
+[UninstallDelete]
+Type: filesandordirs; Name: "{localappdata}\Blatt\updates"
+
+[Code]
+function IsUpdate: Boolean;
+begin
+  Result := ExpandConstant('{param:UPDATE|0}') = '1';
+end;

@@ -8,3 +8,4 @@ build/
 dist/
 packaging/Output/
 packaging/tesseract/
+.tessdata/

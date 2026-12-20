@@ -58,10 +58,17 @@ jobs:
           & $iscc "/DAppVersion=${{ steps.ver.outputs.version }}" packaging\installer.iss
           if ($LASTEXITCODE -ne 0) { throw "ISCC fehlgeschlagen" }
 
+      - name: Prüfsumme
+        shell: pwsh
+        run: |
+          $f = Get-ChildItem packaging\Output\*.exe
+          $h = (Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLower()
+          "$h  $($f.Name)" | Out-File -Encoding ascii -NoNewline "$($f.FullName).sha256"
+
       - uses: actions/upload-artifact@v5
         with:
           name: Blatt-Setup-${{ steps.ver.outputs.version }}
-          path: packaging/Output/*.exe
+          path: packaging/Output/*
 
       - name: GitHub Release
         if: github.ref_type == 'tag'
@@ -69,6 +76,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
-          $setup = (Get-ChildItem packaging\Output\*.exe).FullName
-          gh release create "$env:GITHUB_REF_NAME" $setup `
+          $files = (Get-ChildItem packaging\Output\Blatt-Setup-*).FullName
+          gh release create "$env:GITHUB_REF_NAME" @files `
             --title "Blatt ${{ steps.ver.outputs.version }}" --generate-notes

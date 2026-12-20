@@ -55,6 +55,7 @@ from blatt.ui.icons import icon, render_svg
 from blatt.ui.page_view import ZOOM_STEPS
 from blatt.ui.settings import Settings
 from blatt.ui.theme import Theme, apply_theme, get_theme
+from blatt.ui.updater import UpdateController, is_installed_build, launch_installer
 
 
 class StartPage(QWidget):
@@ -167,6 +168,15 @@ class MainWindow(QMainWindow):
             self.restoreGeometry(geometry)
         self.set_theme(self.theme.name)
         self._update_actions()
+
+        self.updater = UpdateController(self)
+        self.updater.signals.checked.connect(self._on_update_checked)
+        self.updater.signals.progress.connect(self._on_update_progress)
+        self.updater.signals.downloaded.connect(self._on_update_downloaded)
+        self.updater.signals.failed.connect(self._on_update_failed)
+        self._manual_update = False
+        if self.settings.auto_update and is_installed_build():
+            QTimer.singleShot(4000, lambda: self.updater.start(download=True))
 
     # ---- Aktionen -------------------------------------------------------------
 
@@ -339,6 +349,14 @@ class MainWindow(QMainWindow):
         self.act_merge = A("Werkzeuge", "PDFs &zusammenführen …", self.merge_pdfs, None, "merge")
         self.act_split = A("Werkzeuge", "PDF &teilen …", self.split_pdf, None, "split")
         # Hilfe
+        self.act_check_update = A("Hilfe", "Nach &Updates suchen …", self.check_updates_manual)
+        self.act_auto_update = A(
+            "Hilfe",
+            "Beim Start automatisch nach Updates suchen",
+            self._toggle_auto_update,
+            checkable=True,
+        )
+        self.act_auto_update.setChecked(self.settings.auto_update)
         self.act_about = A("Hilfe", "Ü&ber Blatt", self.show_about, None, "info")
 
     def _build_menus(self) -> None:
@@ -393,6 +411,8 @@ class MainWindow(QMainWindow):
         m.addActions([self.act_merge, self.act_split])
 
         m = bar.addMenu("&Hilfe")
+        m.addActions([self.act_check_update, self.act_auto_update])
+        m.addSeparator()
         m.addAction(self.act_about)
 
     def _build_toolbar(self) -> None:
@@ -709,6 +729,7 @@ class MainWindow(QMainWindow):
                 return
         for tab in self.document_tabs():
             tab.shutdown()
+        self.updater.shutdown()
         self.settings.set_window_geometry(bytes(self.saveGeometry()))
         super().closeEvent(event)
 
@@ -1073,6 +1094,71 @@ class MainWindow(QMainWindow):
             self.showNormal()
         self.raise_()
         self.activateWindow()
+
+    # ---- Updates --------------------------------------------------------------
+
+    def _toggle_auto_update(self, on: bool) -> None:
+        self.settings.auto_update = on
+
+    def check_updates_manual(self) -> None:
+        self._manual_update = True
+        if self.updater.start(download=is_installed_build()):
+            self.statusBar().showMessage("Suche nach Updates …", 4000)
+
+    def _on_update_checked(self, info) -> None:
+        if info is None and self._manual_update:
+            self._manual_update = False
+            QMessageBox.information(self, APP_NAME, f"Blatt {__version__} ist aktuell.")
+        elif info is not None and not is_installed_build() and self._manual_update:
+            self._manual_update = False
+            QMessageBox.information(
+                self,
+                APP_NAME,
+                f"Blatt {info.version} ist verfügbar. Automatische Updates gibt "
+                "es nur in der installierten Version; den Installer findest du unter "
+                f"{info.page_url}",
+            )
+
+    def _on_update_progress(self, done: int, total: int) -> None:
+        if total:
+            self.statusBar().showMessage(
+                f"Update wird heruntergeladen … {done * 100 // total} %", 2000
+            )
+
+    def _on_update_failed(self, message: str, detail: str) -> None:
+        if self._manual_update:
+            self._manual_update = False
+            self.show_error(BlattError(message, detail=detail))
+        else:
+            self.statusBar().showMessage(message, 5000)
+
+    def _on_update_downloaded(self, info, path: str) -> None:
+        self._manual_update = False
+        box = QMessageBox(
+            QMessageBox.Icon.Information,
+            APP_NAME,
+            f"Blatt {info.version} wurde heruntergeladen.\n\n"
+            "Jetzt installieren? Blatt wird dafür kurz beendet und startet "
+            "danach automatisch neu.",
+            parent=self,
+        )
+        now = box.addButton("Jetzt installieren", QMessageBox.ButtonRole.AcceptRole)
+        box.addButton("Später", QMessageBox.ButtonRole.RejectRole)
+        if info.notes:
+            box.setDetailedText(info.notes)
+        box.exec()
+        if box.clickedButton() is not now:
+            self.statusBar().showMessage(
+                "Das Update wird beim nächsten Start erneut angeboten.", 6000
+            )
+            return
+        for tab in self.document_tabs():
+            if not self._confirm_discard(tab):
+                return
+        for tab in self.document_tabs():
+            tab.session.dirty = False
+        launch_installer(Path(path))
+        self.close()
 
     # ---- Theme ----------------------------------------------------------------
 
