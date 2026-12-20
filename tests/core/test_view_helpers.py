@@ -119,3 +119,16 @@ def test_recent(tmp_path):
     for i in range(20):
         many = add_recent(many, tmp_path / f"{i}.pdf", limit=5)
     assert len(many) == 5
+
+
+@pytest.mark.parametrize("rot", [0, 90, 180, 270])
+def test_rotate_unrotate_point_roundtrip(rot):
+    from blatt.core.render import rotate_point, unrotate_point
+
+    w, h = 595.0, 842.0
+    for x, y in [(0, 0), (10, 20), (595, 842), (300, 100)]:
+        rx, ry = rotate_point(x, y, w, h, rot)
+        assert unrotate_point(rx, ry, w, h, rot) == pytest.approx((x, y))
+        # konsistent mit rotate_rect
+        r = rotate_rect((x, y, x, y), w, h, rot)
+        assert (r[0], r[1]) == pytest.approx((rx, ry))

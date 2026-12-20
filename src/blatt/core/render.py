@@ -49,3 +49,27 @@ def rotate_rect(
     if rotation == 270:
         return (y0, w - x1, y1, w - x0)
     return rect
+
+
+def rotate_point(x: float, y: float, w: float, h: float, rotation: int) -> tuple[float, float]:
+    """Punkt einer Seite w×h, im Uhrzeigersinn um ``rotation`` gedreht (wie :func:`rotate_rect`)."""
+    rotation %= 360
+    if rotation == 90:
+        return (h - y, x)
+    if rotation == 180:
+        return (w - x, h - y)
+    if rotation == 270:
+        return (y, w - x)
+    return (x, y)
+
+
+def unrotate_point(x: float, y: float, w: float, h: float, rotation: int) -> tuple[float, float]:
+    """Umkehrung von :func:`rotate_point`; w×h ist die Grösse *vor* der Drehung."""
+    rotation %= 360
+    if rotation == 90:
+        return (y, h - x)
+    if rotation == 180:
+        return (w - x, h - y)
+    if rotation == 270:
+        return (w - y, x)
+    return (x, y)

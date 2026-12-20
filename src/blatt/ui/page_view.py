@@ -6,11 +6,20 @@ import bisect
 from collections import OrderedDict
 from dataclasses import dataclass
 
-from PySide6.QtCore import QPoint, QRect, QRectF, Qt, Signal
-from PySide6.QtGui import QColor, QImage, QKeyEvent, QPainter, QPen, QResizeEvent, QWheelEvent
+from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, Qt, Signal
+from PySide6.QtGui import (
+    QColor,
+    QImage,
+    QKeyEvent,
+    QMouseEvent,
+    QPainter,
+    QPen,
+    QResizeEvent,
+    QWheelEvent,
+)
 from PySide6.QtWidgets import QAbstractScrollArea
 
-from blatt.core.render import all_page_sizes, rotate_rect
+from blatt.core.render import all_page_sizes, rotate_point, rotate_rect, unrotate_point
 from blatt.core.session import DocumentSession
 from blatt.ui.render_service import RenderService
 from blatt.ui.theme import Theme
@@ -80,6 +89,9 @@ class PageView(QAbstractScrollArea):
         self._current = 0
         self._highlights: dict[int, list[tuple[float, float, float, float]]] = {}
         self._active_hit: tuple[int, tuple[float, float, float, float]] | None = None
+        self.tool_handler = None  # bekommt Maus-/Tastenereignisse und zeichnet Vorschauen
+        self._pan_start: tuple[QPoint, int, int] | None = None
+        self.pan_mode = False
 
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.viewport().setAutoFillBackground(False)
@@ -384,6 +396,9 @@ class PageView(QAbstractScrollArea):
             c = self._cache.get(i)
             if not (c and c.revision == rev and abs(c.scale - scale) < 1e-3):
                 self.service.request(i, scale, self.view_rotation)
+        if self.tool_handler is not None:
+            p.setRenderHint(QPainter.RenderHint.Antialiasing)
+            self.tool_handler.paint_overlay(p)
         p.end()
 
     def _paint_hits(self, p: QPainter, page: int) -> None:
@@ -425,6 +440,8 @@ class PageView(QAbstractScrollArea):
 
     def keyPressEvent(self, event: QKeyEvent) -> None:
         key = event.key()
+        if self.tool_handler is not None and self.tool_handler.key(event):
+            return
         if key == Qt.Key.Key_Home:
             self.go_to_page(0)
         elif key == Qt.Key.Key_End:
@@ -439,6 +456,101 @@ class PageView(QAbstractScrollArea):
             )
         else:
             super().keyPressEvent(event)
+
+    # ---- Koordinaten für Werkzeuge -------------------------------------------
+
+    def hit(self, vp_pos: QPointF) -> tuple[int, float, float] | None:
+        """Viewport-Position → (Seite, x, y) in sichtbaren Seitenkoordinaten (Punkt)."""
+        if not self._rects:
+            return None
+        c = vp_pos + QPointF(self._offset())
+        page = self.page_at_content_y(int(c.y()))
+        candidates = [page, page + 1] if self.two_page else [page]
+        for i in candidates:
+            if i < self.page_count and QRectF(self._rects[i]).adjusted(-2, -2, 2, 2).contains(c):
+                return (i, *self._content_to_visual(i, c))
+        return None
+
+    def hit_clamped(self, page: int, vp_pos: QPointF) -> tuple[float, float]:
+        """Wie :meth:`hit`, aber auf eine bestimmte Seite bezogen und auf sie begrenzt."""
+        c = vp_pos + QPointF(self._offset())
+        r = QRectF(self._rects[page])
+        c = QPointF(min(max(c.x(), r.left()), r.right()), min(max(c.y(), r.top()), r.bottom()))
+        return self._content_to_visual(page, c)
+
+    def _content_to_visual(self, page: int, c: QPointF) -> tuple[float, float]:
+        r = self._rects[page]
+        s = self._px_per_pt()
+        x, y = (c.x() - r.x()) / s, (c.y() - r.y()) / s
+        w, h = self._sizes[page]
+        return unrotate_point(x, y, w, h, self.view_rotation)
+
+    def visual_to_content(self, page: int, x: float, y: float) -> QPointF:
+        w, h = self._sizes[page]
+        vx, vy = rotate_point(x, y, w, h, self.view_rotation)
+        r = self._rects[page]
+        s = self._px_per_pt()
+        return QPointF(r.x() + vx * s, r.y() + vy * s)
+
+    def visual_rect_to_content(self, page: int, rect) -> QRectF:
+        return QRectF(self._map_rect(page, tuple(rect)))
+
+    def scale_px(self) -> float:
+        """Pixel pro Punkt bei aktuellem Zoom."""
+        return self._px_per_pt()
+
+    # ---- Maus -----------------------------------------------------------------
+
+    def mousePressEvent(self, event: QMouseEvent) -> None:
+        self.setFocus()
+        if self.pan_mode or event.button() == Qt.MouseButton.MiddleButton:
+            self._pan_start = (
+                event.position().toPoint(),
+                self.horizontalScrollBar().value(),
+                self.verticalScrollBar().value(),
+            )
+            self.viewport().setCursor(Qt.CursorShape.ClosedHandCursor)
+            return
+        if self.tool_handler is not None and event.button() == Qt.MouseButton.LeftButton:
+            self.tool_handler.press(event)
+            return
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event: QMouseEvent) -> None:
+        if self._pan_start is not None:
+            start, hx, vy = self._pan_start
+            d = event.position().toPoint() - start
+            self.horizontalScrollBar().setValue(hx - d.x())
+            self.verticalScrollBar().setValue(vy - d.y())
+            return
+        if self.tool_handler is not None:
+            self.tool_handler.move(event)
+            return
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event: QMouseEvent) -> None:
+        if self._pan_start is not None:
+            self._pan_start = None
+            self.update_cursor()
+            return
+        if self.tool_handler is not None and event.button() == Qt.MouseButton.LeftButton:
+            self.tool_handler.release(event)
+            return
+        super().mouseReleaseEvent(event)
+
+    def mouseDoubleClickEvent(self, event: QMouseEvent) -> None:
+        if self.tool_handler is not None and event.button() == Qt.MouseButton.LeftButton:
+            self.tool_handler.double_click(event)
+            return
+        super().mouseDoubleClickEvent(event)
+
+    def update_cursor(self) -> None:
+        if self.pan_mode:
+            self.viewport().setCursor(Qt.CursorShape.OpenHandCursor)
+        elif self.tool_handler is not None:
+            self.viewport().setCursor(self.tool_handler.cursor())
+        else:
+            self.viewport().unsetCursor()
 
     def set_theme(self, theme: Theme) -> None:
         self.theme = theme

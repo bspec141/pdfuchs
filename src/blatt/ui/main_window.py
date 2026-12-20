@@ -25,11 +25,13 @@ from PySide6.QtWidgets import (
     QListWidget,
     QListWidgetItem,
     QMainWindow,
+    QMenu,
     QMessageBox,
     QPushButton,
     QSizePolicy,
     QTabWidget,
     QToolBar,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -55,6 +57,7 @@ from blatt.ui.icons import icon, render_svg
 from blatt.ui.page_view import ZOOM_STEPS
 from blatt.ui.settings import Settings
 from blatt.ui.theme import Theme, apply_theme, get_theme
+from blatt.ui.tools import TOOLS, context_from_dict, context_to_dict
 from blatt.ui.updater import UpdateController, is_installed_build, launch_installer
 
 
@@ -153,6 +156,9 @@ class MainWindow(QMainWindow):
         )
         self.setCentralWidget(self.tabs)
 
+        self.tool_ctx = context_from_dict(
+            self.settings.get_json("tools/context"), self.settings.author
+        )
         self._icon_actions: list[tuple[QAction, str]] = []
         self._palette_actions: list[tuple[str, QAction]] = []
         self._build_actions()
@@ -358,6 +364,43 @@ class MainWindow(QMainWindow):
         )
         self.act_auto_update.setChecked(self.settings.auto_update)
         self.act_about = A("Hilfe", "Ü&ber Blatt", self.show_about, None, "info")
+        # Kommentar-Werkzeuge
+        self.tool_actions: dict[str, QAction] = {}
+        shortcuts = {
+            "select": "V",
+            "hand": "H",
+            "highlight": "Ctrl+Shift+H",
+            "note": "N",
+            "textbox": "T",
+            "ink": "P",
+            "rect": "R",
+            "circle": "E",
+            "line": "L",
+            "arrow": "A",
+            "stamp": "S",
+            "distance": "M",
+        }
+        group = QActionGroup(self)
+        group.setExclusive(True)
+        for key, label in TOOLS.items():
+            act = A(
+                "Kommentare",
+                label,
+                lambda on, k=key: on and self.set_tool(k),
+                shortcuts.get(key),
+                f"tool-{key}",
+                checkable=True,
+            )
+            act.setShortcutContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+            group.addAction(act)
+            self.tool_actions[key] = act
+        self.tool_actions["select"].setChecked(True)
+        self.act_copy = A(
+            "Bearbeiten", "Text &kopieren", self.copy_text, QKeySequence.StandardKey.Copy, "copy"
+        )
+        self.act_delete_annot = A(
+            "Kommentare", "Ausgewählten Kommentar löschen", self.delete_annotation
+        )
 
     def _build_menus(self) -> None:
         bar = self.menuBar()
@@ -376,6 +419,8 @@ class MainWindow(QMainWindow):
 
         m = bar.addMenu("&Bearbeiten")
         m.addActions([self.act_undo, self.act_redo])
+        m.addSeparator()
+        m.addAction(self.act_copy)
         m.addSeparator()
         m.addActions([self.act_find, self.act_palette])
 
@@ -406,6 +451,24 @@ class MainWindow(QMainWindow):
         m.addActions([self.act_rotate_left, self.act_rotate_right])
         m.addSeparator()
         m.addActions([self.act_extract, self.act_crop])
+
+        m = bar.addMenu("&Kommentare")
+        for key in ("select", "hand"):
+            m.addAction(self.tool_actions[key])
+        m.addSeparator()
+        for key in ("highlight", "underline", "strikeout"):
+            m.addAction(self.tool_actions[key])
+        m.addSeparator()
+        for key in ("note", "textbox", "ink", "stamp"):
+            m.addAction(self.tool_actions[key])
+        m.addSeparator()
+        for key in ("rect", "circle", "line", "arrow"):
+            m.addAction(self.tool_actions[key])
+        m.addSeparator()
+        for key in ("distance", "area"):
+            m.addAction(self.tool_actions[key])
+        m.addSeparator()
+        m.addAction(self.act_delete_annot)
 
         m = bar.addMenu("&Werkzeuge")
         m.addActions([self.act_merge, self.act_split])
@@ -454,19 +517,14 @@ class MainWindow(QMainWindow):
         self.zoom_box.lineEdit().returnPressed.connect(self._zoom_box_entered)
         tb.addWidget(self.zoom_box)
         tb.addAction(self.act_zoom_in)
-        tb.addActions([self.act_fit_width, self.act_fit_page])
         tb.addSeparator()
-        tb.addActions([self.act_single, self.act_double])
-        tb.addSeparator()
-        tb.addActions(
-            [
-                self.act_rotate_left,
-                self.act_rotate_right,
-                self.act_delete_pages,
-                self.act_insert_file,
-                self.act_extract,
-            ]
+        for key in ("select", "hand", "highlight", "note", "textbox", "ink"):
+            tb.addAction(self.tool_actions[key])
+        tb.addWidget(
+            self._tool_menu_button("tool-shapes", "Formen", ["rect", "circle", "line", "arrow"])
         )
+        tb.addAction(self.tool_actions["stamp"])
+        tb.addWidget(self._tool_menu_button("tool-measure", "Messen", ["distance", "area"]))
         tb.addSeparator()
         tb.addAction(self.act_find)
 
@@ -478,6 +536,25 @@ class MainWindow(QMainWindow):
         tb.addActions([self.act_palette, self.act_sidebar, self.act_props, self.act_theme_button])
         self.addToolBar(Qt.ToolBarArea.TopToolBarArea, tb)
         self.toolbar = tb
+
+    def _tool_menu_button(self, icon_name: str, tip: str, keys: list[str]) -> QToolButton:
+        """Knopf, der das zuletzt gewählte Werkzeug der Gruppe zeigt; Pfeil öffnet die Auswahl."""
+        btn = QToolButton()
+        btn.setPopupMode(QToolButton.ToolButtonPopupMode.MenuButtonPopup)
+        btn.setToolTip(tip)
+        menu = QMenu(btn)
+        for k in keys:
+            menu.addAction(self.tool_actions[k])
+        btn.setMenu(menu)
+        btn.setDefaultAction(self.tool_actions[keys[0]])
+
+        def follow(act: QAction) -> None:
+            if act in menu.actions():
+                btn.setDefaultAction(act)
+
+        menu.triggered.connect(follow)
+        btn.setObjectName("toolMenuButton")
+        return btn
 
     # ---- Tabs -----------------------------------------------------------------
 
@@ -508,7 +585,10 @@ class MainWindow(QMainWindow):
         if tab:
             tab.view.set_two_page(self.act_double.isChecked())
             tab.sidebar.setVisible(self.act_sidebar.isChecked())
-            tab.props.setVisible(self.act_props.isChecked())
+            tab.right.setVisible(self.act_props.isChecked())
+            current = next(k for k, a in self.tool_actions.items() if a.isChecked())
+            if tab.tools.tool != current:
+                tab.tools.set_tool(current)
             self.setWindowTitle(f"{tab.session.display_name} – {APP_NAME}")
         else:
             self.setWindowTitle(APP_NAME)
@@ -551,6 +631,10 @@ class MainWindow(QMainWindow):
         ):
             act.setEnabled(has)
         self.act_save.setEnabled(has and (tab.session.dirty or tab.session.path is None))
+        self.act_copy.setEnabled(has and bool(tab.tools.selected_text))
+        self.act_delete_annot.setEnabled(has and tab.tools.selected is not None)
+        for act in self.tool_actions.values():
+            act.setEnabled(has)
         self.act_undo.setEnabled(has and tab.session.can_undo)
         self.act_redo.setEnabled(has and tab.session.can_redo)
         self.act_undo.setText(
@@ -643,7 +727,12 @@ class MainWindow(QMainWindow):
                 return None
 
     def add_session(self, session: DocumentSession) -> DocumentTab:
-        tab = DocumentTab(session, self.theme)
+        tab = DocumentTab(session, self.theme, self.tool_ctx)
+        tab.tools.on_error = self.show_error
+        tab.annot_panel.stampsChanged.connect(self.save_tool_context)
+        tab.tools.textSelectionChanged.connect(lambda _t: self._update_actions())
+        tab.tools.selectionChanged.connect(lambda _i: self._update_actions())
+        tab.tools.toolChanged.connect(self._tool_changed_in_tab)
         tab.stateChanged.connect(lambda t=tab: self._tab_state_changed(t))
         tab.currentPageChanged.connect(
             lambda p, t=tab: t is self.current_tab() and self._on_page_changed(p)
@@ -730,6 +819,7 @@ class MainWindow(QMainWindow):
         for tab in self.document_tabs():
             tab.shutdown()
         self.updater.shutdown()
+        self.save_tool_context()
         self.settings.set_window_geometry(bytes(self.saveGeometry()))
         super().closeEvent(event)
 
@@ -806,6 +896,36 @@ class MainWindow(QMainWindow):
         palette.field.setFocus()
         palette.exec()
 
+    # ---- Kommentare -----------------------------------------------------------
+
+    def set_tool(self, key: str) -> None:
+        act = self.tool_actions[key]
+        if not act.isChecked():
+            act.setChecked(True)  # löst set_tool erneut aus
+            return
+        if tab := self.current_tab():
+            tab.tools.set_tool(key)
+            tab.view.setFocus()
+
+    def _tool_changed_in_tab(self, key: str) -> None:
+        act = self.tool_actions.get(key)
+        if act and not act.isChecked():
+            act.blockSignals(True)
+            act.setChecked(True)
+            act.blockSignals(False)
+
+    def copy_text(self) -> None:
+        tab = self.current_tab()
+        if tab and tab.tools.copy_text():
+            self.statusBar().showMessage("Text kopiert", 2000)
+
+    def delete_annotation(self) -> None:
+        if tab := self.current_tab():
+            tab.tools.delete_selected()
+
+    def save_tool_context(self) -> None:
+        self.settings.set_json("tools/context", context_to_dict(self.tool_ctx))
+
     # ---- Ansicht --------------------------------------------------------------
 
     def _view_do(self, method: str, *args) -> None:
@@ -825,7 +945,7 @@ class MainWindow(QMainWindow):
     def _toggle_props(self, on: bool) -> None:
         self.settings.show_properties = on
         if tab := self.current_tab():
-            tab.props.setVisible(on)
+            tab.right.setVisible(on)
 
     def _zoom_box_activated(self, index: int) -> None:
         value = self.zoom_box.itemData(index)

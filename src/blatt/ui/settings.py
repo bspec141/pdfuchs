@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import getpass
+import json
 import os
 from pathlib import Path
 
@@ -102,3 +104,28 @@ class Settings:
     @auto_update.setter
     def auto_update(self, value: bool) -> None:
         self._set("update/auto", "true" if value else "false")
+
+    # ---- Werkzeuge / Autor ------------------------------------------------------
+
+    @property
+    def author(self) -> str:
+        value = str(self._s.value("comments/author", "") or "")
+        if value:
+            return value
+        try:
+            return getpass.getuser()
+        except OSError:
+            return ""
+
+    @author.setter
+    def author(self, value: str) -> None:
+        self._set("comments/author", value)
+
+    def get_json(self, key: str) -> dict:
+        try:
+            return json.loads(str(self._s.value(key, "{}") or "{}"))
+        except ValueError:
+            return {}
+
+    def set_json(self, key: str, data: dict) -> None:
+        self._set(key, json.dumps(data, ensure_ascii=False))

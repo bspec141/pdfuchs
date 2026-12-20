@@ -6,16 +6,19 @@ from collections.abc import Callable
 from pathlib import Path
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QSplitter, QTabWidget, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QSplitter, QStackedWidget, QTabWidget, QVBoxLayout, QWidget
 
+from blatt.core import annotations as an
 from blatt.core import pages as page_ops
 from blatt.core.session import DocumentSession
+from blatt.ui.annot_panels import AnnotationPanel, CommentsPanel
 from blatt.ui.icons import icon
 from blatt.ui.page_view import PageView
 from blatt.ui.search_bar import SearchBar
 from blatt.ui.side_panels import OutlinePanel, PropertiesPanel
 from blatt.ui.theme import Theme
 from blatt.ui.thumbnails import ThumbnailPanel
+from blatt.ui.tools import ToolContext, ToolController
 
 
 class DocumentTab(QWidget):
@@ -24,10 +27,17 @@ class DocumentTab(QWidget):
     zoomChanged = Signal(float)
     insertFilesRequested = Signal(list, int)
 
-    def __init__(self, session: DocumentSession, theme: Theme, parent=None) -> None:
+    def __init__(
+        self,
+        session: DocumentSession,
+        theme: Theme,
+        context: ToolContext | None = None,
+        parent=None,
+    ) -> None:
         super().__init__(parent)
         self.session = session
         self.theme = theme
+        self.context = context or ToolContext()
 
         self.view = PageView(session, theme)
         self.search = SearchBar(session, theme)
@@ -43,9 +53,21 @@ class DocumentTab(QWidget):
         self.sidebar.setDocumentMode(True)
         self.sidebar.tabBar().setExpanding(True)
         self.sidebar.tabBar().setUsesScrollButtons(False)
-        self.sidebar.addTab(self.thumbs, "Seiten")
-        self.sidebar.addTab(self.outline, "Lesezeichen")
+        self.sidebar.addTab(self.thumbs, "")
+        self.sidebar.addTab(self.outline, "")
+        self.sidebar.setTabToolTip(0, "Seiten")
+        self.sidebar.setTabToolTip(1, "Lesezeichen")
         self.props = PropertiesPanel(session)
+        self.tools = ToolController(self, self.context)
+        self.comments = CommentsPanel(session)
+        self.sidebar.addTab(self.comments, "")
+        self.sidebar.setTabToolTip(2, "Kommentare")
+        self.annot_panel = AnnotationPanel(self.tools, self.context)
+        self.right = QStackedWidget()
+        self.right.setMinimumWidth(200)
+        self.right.setMaximumWidth(380)
+        self.right.addWidget(self.props)
+        self.right.addWidget(self.annot_panel)
 
         center = QWidget()
         cl = QVBoxLayout(center)
@@ -58,12 +80,12 @@ class DocumentTab(QWidget):
         self.splitter.setChildrenCollapsible(False)
         self.splitter.addWidget(self.sidebar)
         self.splitter.addWidget(center)
-        self.splitter.addWidget(self.props)
+        self.splitter.addWidget(self.right)
         self.splitter.setStretchFactor(0, 0)
         self.splitter.setStretchFactor(1, 1)
         self.splitter.setStretchFactor(2, 0)
         self.sidebar.setMaximumWidth(360)
-        self.splitter.setSizes([236, 900, 250])
+        self.splitter.setSizes([250, 900, 260])
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self.splitter)
@@ -74,6 +96,10 @@ class DocumentTab(QWidget):
         self.thumbs.thumb_model.moveRequested.connect(self.move_pages)
         self.thumbs.thumb_model.insertFilesRequested.connect(self.insertFilesRequested)
         self.outline.destinationActivated.connect(self.view.go_to_page)
+        self.comments.activated.connect(self._comment_activated)
+        self.comments.deleteRequested.connect(self._comment_delete)
+        self.tools.toolChanged.connect(lambda _t: self._update_right())
+        self.tools.selectionChanged.connect(lambda _i: self._update_right())
         self.set_theme(theme)
 
     # ---- Zustand --------------------------------------------------------------
@@ -96,6 +122,20 @@ class DocumentTab(QWidget):
         self.props.refresh(page)
         self.currentPageChanged.emit(page)
 
+    def _update_right(self) -> None:
+        show_annot = self.tools.selected is not None or self.tools.tool not in ("select", "hand")
+        self.right.setCurrentWidget(self.annot_panel if show_annot else self.props)
+
+    def _comment_activated(self, page: int, xref: int) -> None:
+        if self.tools.tool != "select":
+            self.tools.set_tool("select")
+        self.tools.select(page, xref, scroll=True)
+
+    def _comment_delete(self, page: int, xref: int) -> None:
+        if self.tools.selected is not None and self.tools.selected.xref == xref:
+            self.tools.clear_selection()
+        self.apply("Kommentar löschen", lambda d: an.delete_annotation(d[page], xref))
+
     def _on_highlights(self, hits: dict, active) -> None:
         self.view.set_highlights(hits, active)
         if active:
@@ -108,6 +148,8 @@ class DocumentTab(QWidget):
         if select is not None:
             self.thumbs.select_pages(select)
         self.outline.reload()
+        self.comments.reload()
+        self.tools.refresh_selection()
         self.props.refresh(self.view.current_page)
         if self.search.isVisible() and self.search.field.text().strip():
             self.search.start_search()
@@ -199,6 +241,7 @@ class DocumentTab(QWidget):
         self.search.set_theme(theme)
         self.sidebar.setTabIcon(0, icon("pages", theme.text))
         self.sidebar.setTabIcon(1, icon("bookmark", theme.text))
+        self.sidebar.setTabIcon(2, icon("comment", theme.text))
 
     def shutdown(self) -> None:
         self.search.shutdown()

@@ -27,8 +27,13 @@ Blatt wird in Phasen gebaut. Die Liste zeigt, was bereits funktioniert (✅) und
   flüssig auch bei 500+ Seiten (Rendering im Hintergrund, nur sichtbare Seiten)
 - ✅ **Als Standard-PDF-App nutzbar:** der Installer registriert Blatt für .pdf; Doppelklick auf
   weitere PDFs öffnet sie als Tab im laufenden Fenster
-- ⏳ **Phase 2 – Kommentare:** Hervorheben, Unterstreichen, Durchstreichen, Notizen, Textfeld,
-  Freihand, Formen, Stempel, Messwerkzeuge, Kommentarliste, Undo/Redo
+- ✅ **Automatische Updates:** sucht beim Start nach einer neuen Version, lädt sie im Hintergrund
+  (SHA-256-geprüft) und installiert sie auf Wunsch mit einem Klick (abschaltbar im Hilfe-Menü)
+- ✅ **Phase 2 – Kommentare:** Hervorheben, Unterstreichen, Durchstreichen (über Text ziehen),
+  Notizen, Textfeld direkt auf der Seite tippen, Freihand, Rechteck, Ellipse, Linie, Pfeil,
+  Stempel (8 eingebaute, eigene Text- und Bildstempel), Abstand und Fläche messen mit Massstab,
+  Kommentarliste, Kommentare verschieben, umfärben, löschen, Text markieren und kopieren
+  (Ctrl+C), Undo/Redo für alles
 - ⏳ **Phase 3 – Bearbeiten & Formulare:** Text hinzufügen und bearbeiten, Bilder, Links,
   Kopf-/Fusszeilen, Seitenzahlen, Bates-Nummern, Wasserzeichen, Formulare ausfüllen und erstellen
 - ⏳ **Phase 4 – Sicherheit & OCR:** echtes Schwärzen, Metadaten entfernen, AES-256-Passwortschutz,
